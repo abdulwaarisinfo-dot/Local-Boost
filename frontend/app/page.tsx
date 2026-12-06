@@ -13,9 +13,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const apiUrl =
-      process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-    fetch(`${apiUrl}/health`)
+    fetch("/api/health")
       .then((res) => res.json())
       .then((data: HealthData) => {
         setHealth(data);
