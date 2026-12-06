@@ -1,6 +1,9 @@
 from typing import Optional
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings
+
+_MIN_SECRET_LEN = 32
 
 
 class Settings(BaseSettings):
@@ -16,6 +19,16 @@ class Settings(BaseSettings):
     daily_draft_limit: int = 30
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
+
+    @model_validator(mode="after")
+    def _require_strong_secret_in_production(self) -> "Settings":
+        if self.environment == "production":
+            if not self.jwt_secret or len(self.jwt_secret) < _MIN_SECRET_LEN:
+                raise ValueError(
+                    f"JWT_SECRET must be at least {_MIN_SECRET_LEN} characters "
+                    "in production. Set a strong random value."
+                )
+        return self
 
 
 settings = Settings()
