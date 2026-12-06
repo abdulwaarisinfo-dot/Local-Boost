@@ -87,3 +87,32 @@ def test_password_hash_never_in_response(client: TestClient) -> None:
     raw = r.text
     assert "password_hash" not in raw
     assert PASSWORD not in raw
+
+
+def test_auth_cookie_attributes_development(client: TestClient) -> None:
+    """Cookie must be HttpOnly and SameSite=Lax; must NOT be Secure in development."""
+    r = client.post("/auth/register", json={"email": unique_email(), "password": PASSWORD})
+    assert r.status_code == 201
+    cookie = r.headers.get("set-cookie", "")
+    assert cookie, "No Set-Cookie header in register response"
+    cookie_lower = cookie.lower()
+    assert "httponly" in cookie_lower, f"HttpOnly missing from: {cookie}"
+    assert "samesite=lax" in cookie_lower, f"SameSite=Lax missing from: {cookie}"
+    # In development the Secure flag must be absent so local http:// works
+    assert "secure" not in cookie_lower, f"Secure should not be set in development: {cookie}"
+
+
+def test_auth_cookie_secure_in_production(client: TestClient) -> None:
+    """Cookie must carry the Secure flag when ENVIRONMENT=production."""
+    from unittest.mock import patch
+    from app import settings as settings_module
+
+    with patch.object(settings_module.settings, "environment", "production"):
+        r = client.post("/auth/register", json={"email": unique_email(), "password": PASSWORD})
+    assert r.status_code == 201
+    cookie = r.headers.get("set-cookie", "")
+    assert cookie, "No Set-Cookie header in register response"
+    cookie_lower = cookie.lower()
+    assert "secure" in cookie_lower, f"Secure flag missing in production: {cookie}"
+    assert "httponly" in cookie_lower, f"HttpOnly missing in production: {cookie}"
+    assert "samesite=lax" in cookie_lower, f"SameSite=Lax missing in production: {cookie}"
