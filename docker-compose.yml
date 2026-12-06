@@ -23,10 +23,13 @@ services:
         condition: service_healthy
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        # BACKEND_URL is baked into the Next.js build (rewrite destination).
+        # The frontend container reaches the backend over the Docker network.
+        BACKEND_URL: http://backend:8000
     env_file: .env
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8000
     ports:
       - "3000:3000"
     depends_on:
