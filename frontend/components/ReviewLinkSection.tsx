@@ -47,8 +47,7 @@ export default function ReviewLinkSection({ bizId, hasGoogleReviewUrl }: Props) 
 
   function downloadQr() {
     const a = document.createElement("a");
-    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-    a.href = `${base}/businesses/${bizId}/review-link/qr.png`;
+    a.href = `/api/businesses/${bizId}/review-link/qr.png`;
     a.download = "review-qr.png";
     a.click();
   }
@@ -97,7 +96,7 @@ export default function ReviewLinkSection({ bizId, hasGoogleReviewUrl }: Props) 
           <div className="flex flex-col items-start gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"}/businesses/${bizId}/review-link/qr.png`}
+              src={`/api/businesses/${bizId}/review-link/qr.png`}
               alt="QR code for review link"
               className="w-40 h-40 border border-gray-200 rounded"
             />
