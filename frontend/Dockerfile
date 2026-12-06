@@ -9,6 +9,11 @@ FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+# BACKEND_URL is read by next.config.mjs at build time to set the rewrite
+# destination.  Render exposes build-time env vars only when the Dockerfile
+# declares them with ARG and re-exports with ENV.
+ARG BACKEND_URL
+ENV BACKEND_URL=$BACKEND_URL
 RUN npm run build
 
 FROM base AS runner
