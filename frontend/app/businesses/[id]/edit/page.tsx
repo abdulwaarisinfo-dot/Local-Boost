@@ -1,85 +1,104 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
+import BusinessForm, { BusinessFormData } from "@/components/BusinessForm";
+import ReviewLinkSection from "@/components/ReviewLinkSection";
 import { apiFetch } from "@/lib/api";
 
-interface ReviewLink {
-  slug: string;
-}
-
-interface Business {
-  name: string;
-}
-
-export default function ReviewCardPage() {
+export default function EditBusinessPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const [bizName, setBizName] = useState("");
-  const [link, setLink] = useState<ReviewLink | null>(null);
-  const [error, setError] = useState("");
+  const [initial, setInitial] = useState<Partial<BusinessFormData> | null>(null);
+  const [fetchError, setFetchError] = useState("");
 
   useEffect(() => {
     if (!user) return;
-    Promise.all([
-      apiFetch(`/businesses/${id}`).then((r) => r.json()),
-      apiFetch(`/businesses/${id}/review-link`).then((r) => (r.ok ? r.json() : null)),
-    ])
-      .then(([biz, rl]) => {
-        setBizName(biz.name ?? "");
-        setLink(rl);
+    apiFetch(`/businesses/${id}`)
+      .then((r) => {
+        if (!r.ok) throw new Error("Not found");
+        return r.json();
       })
-      .catch(() => setError("Could not load review card"));
+      .then((data) =>
+        setInitial({
+          name: data.name,
+          category: data.category,
+          address: data.address,
+          city: data.city,
+          country: data.country,
+          phone: data.phone,
+          website: data.website ?? "",
+          google_maps_url: data.google_maps_url ?? "",
+          google_review_url: data.google_review_url ?? "",
+          services: data.services,
+          service_area: data.service_area,
+        })
+      )
+      .catch(() => setFetchError("Business not found"));
   }, [user, id]);
 
-  if (authLoading) return null;
+  async function handleSubmit(data: BusinessFormData) {
+    const r = await apiFetch(`/businesses/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+    if (!r.ok) {
+      const body = await r.json();
+      throw new Error(body.detail ?? "Failed to update business");
+    }
+    router.replace("/dashboard");
+  }
 
-  const qrSrc = `/api/businesses/${id}/review-link/qr.png`;
+  if (authLoading || (!initial && !fetchError)) {
+    return <div className="min-h-screen flex items-center justify-center text-gray-500">Loading…</div>;
+  }
 
   return (
-    <div className="min-h-screen bg-white flex flex-col items-center justify-center p-8 print:p-0">
-      <style>{`
-        @media print {
-          @page { size: A5; margin: 12mm; }
-          body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          .no-print { display: none; }
-        }
-      `}</style>
-
-      <div className="no-print mb-6 text-sm text-gray-500 text-center">
-        <button
-          onClick={() => window.print()}
-          className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
-        >
-          Print / Save as PDF
-        </button>
-        <span className="ml-4">Prints on A5 paper</span>
-      </div>
-
-      {error && <p className="text-red-600 text-sm">{error}</p>}
-
-      {!error && (
-        <div className="flex flex-col items-center gap-6 text-center max-w-xs w-full border border-gray-200 rounded-2xl p-8 print:border-none print:rounded-none print:max-w-full">
-          <h1 className="text-2xl font-bold text-gray-900">{bizName}</h1>
-
-          {link ? (
-            <>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={qrSrc}
-                alt="QR code"
-                className="w-48 h-48"
-              />
-              <p className="text-lg font-medium text-gray-700">Scan to leave us a review</p>
-            </>
+    <div className="min-h-screen bg-gray-50">
+      <header className="bg-white shadow-sm px-6 py-4">
+        <Link href="/dashboard" className="text-sm text-blue-600 hover:underline">
+          ← Back to dashboard
+        </Link>
+      </header>
+      <main className="max-w-xl mx-auto px-6 py-8 space-y-8">
+        <div>
+          <h1 className="text-xl font-semibold text-gray-800 mb-6">Edit business</h1>
+          {fetchError ? (
+            <p className="text-red-600 text-sm">{fetchError}</p>
           ) : (
-            <p className="text-sm text-gray-400">
-              No review link yet. Generate one from the business edit page.
-            </p>
+            <div className="bg-white rounded-xl shadow-sm p-6">
+              <BusinessForm initial={initial!} onSubmit={handleSubmit} submitLabel="Save changes" />
+            </div>
           )}
         </div>
-      )}
+
+        {!fetchError && (
+          <ReviewLinkSection
+            bizId={id as string}
+            hasGoogleReviewUrl={!!initial?.google_review_url}
+          />
+        )}
+
+        {!fetchError && (
+          <div className="flex justify-center gap-6">
+            <Link
+              href={`/businesses/${id}/reviews`}
+              className="text-sm text-blue-600 hover:underline"
+            >
+              Manage reviews & reply drafts →
+            </Link>
+            <Link
+              href={`/businesses/${id}/review-card`}
+              className="text-sm text-blue-600 hover:underline"
+            >
+              Printable review card →
+            </Link>
+          </div>
+        )}
+      </main>
     </div>
   );
 }
