@@ -35,7 +35,7 @@ export default function ReviewCardPage() {
 
   if (authLoading) return null;
 
-  const qrSrc = `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"}/businesses/${id}/review-link/qr.png`;
+  const qrSrc = `/api/businesses/${id}/review-link/qr.png`;
 
   return (
     <div className="min-h-screen bg-white flex flex-col items-center justify-center p-8 print:p-0">
