@@ -15,6 +15,10 @@ class ReviewLink(Document):
     business_id: Annotated[PydanticObjectId, Indexed(unique=True)]
     slug: Annotated[str, Indexed(unique=True)] = Field(default_factory=_slug)
     click_count: int = 0
+    open_count: int = 0
+    copy_count: int = 0
+    skip_count: int = 0
+    whatsapp_count: int = 0
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     class Settings:
