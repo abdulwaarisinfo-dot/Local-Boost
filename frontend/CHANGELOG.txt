@@ -1,0 +1,61 @@
+m26-rating-audit.zip — 2026-12-07
+==================================
+
+This delivery adds test coverage for the rating data path, following an
+exhaustive end-to-end investigation into "every review shows as 5 stars."
+
+INVESTIGATION RESULT
+--------------------
+No data-path bug was found. Every path was verified correct:
+
+  Form state        — defaults to 5, updates to N when star N is clicked
+  POST payload      — form.rating submitted as-is (intercepted and confirmed)
+  Backend schema    — ReviewIn.rating validated 1–5, no default override
+  Backend storage   — Review.rating stores the submitted value
+  Backend serializer — _to_review_response maps rating=r.rating explicitly
+  Frontend display  — ReviewCard renders <Stars rating={review.rating} />
+  Stars component   — "★".repeat(rating) + "☆".repeat(5 - rating)
+
+All five ratings POST, store, and render correctly against the real backend
+(mongomock) through the full Next.js proxy stack. Screenshots attached.
+
+CHANGES
+-------
+
+backend/tests/test_reviews.py  (modified)
+  - test_list_reviews: now also asserts the returned rating SET equals {5, 2}
+  - NEW test_rating_round_trip[1..5]: parametrized test verifying that every
+    rating 1–5 survives the POST → GET round-trip unchanged, against mongomock.
+    This was the coverage gap: test_add_review had only ever asserted rating==5.
+
+frontend/tests/reviews-rating-e2e.spec.ts  (new)
+  - 4 parametrized Playwright tests (ratings 1–4).
+  - Intercepts POST requests to capture the actual JSON payload.
+  - Asserts the star picker sends the correct rating (not the default 5).
+  - Asserts the Stars span in the review list renders the correct filled/empty
+    star characters after submission.
+
+frontend/tests/reviews-fullstack.spec.ts  (new)
+  - 2 Playwright tests against the REAL backend (no API mocks).
+  - beforeAll: registers a user + creates a business via the real API.
+  - Test 1: uses the form to submit ratings 1–5 sequentially and verifies
+    each rendered star span shows the correct ★/☆ pattern.
+  - Test 2: creates 5 reviews (ratings 1–5) via the API, then loads the page
+    and verifies every star span renders correctly.
+
+backend/app/chips.py  (modified — from m26-milestone-v2.zip)
+  Added 5 new chip sets and explicit _CATEGORY_CHIPS dispatch for all 16
+  M2.6 category keys. Included again for completeness.
+
+backend/tests/test_chips.py  (new — from m26-milestone-v2.zip)
+  3 chip mapping tests. Included again for completeness.
+
+frontend/tests/reviews-stars.spec.ts  (new — from m26-milestone-v2.zip)
+  6 unit tests for the Stars component. Included again for completeness.
+
+TEST COUNTS (clean clone + this ZIP)
+--------------------------------------
+  backend:  85 passed  (up from 80: +5 new parametrized rating tests)
+  frontend: 153 Playwright (up from 147: +4 mocked e2e + 2 fullstack)
+
+NO FILES TO DELETE
