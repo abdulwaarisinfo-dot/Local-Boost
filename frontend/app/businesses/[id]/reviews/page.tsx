@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
 import { apiFetch } from "@/lib/api";
+import AppShell from "@/components/AppShell";
 
 interface Review {
   id: string;
@@ -29,7 +29,7 @@ type Tone = (typeof TONES)[number];
 
 function Stars({ rating }: { rating: number }) {
   return (
-    <span className="text-yellow-400 text-sm">
+    <span className="text-yellow-400 text-sm" aria-label={`${rating} out of 5 stars`}>
       {"★".repeat(rating)}{"☆".repeat(5 - rating)}
     </span>
   );
@@ -98,7 +98,7 @@ function ReviewCard({
   }
 
   return (
-    <div className="bg-white rounded-xl shadow-sm p-5 space-y-3">
+    <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
@@ -111,14 +111,14 @@ function ReviewCard({
         </div>
         <button
           onClick={deleteReview}
-          className="text-xs text-red-400 hover:text-red-600 shrink-0"
+          className="text-xs text-gray-400 hover:text-red-600 shrink-0 transition-colors"
         >
           Delete
         </button>
       </div>
 
       {!draft && (
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap pt-1">
           <select
             value={tone}
             onChange={(e) => setTone(e.target.value as Tone)}
@@ -137,30 +137,28 @@ function ReviewCard({
           >
             {generating ? "Generating…" : "Generate reply"}
           </button>
-          {error && <p className="text-xs text-red-600">{error}</p>}
+          {error && <p className="text-xs text-red-600 w-full">{error}</p>}
         </div>
       )}
 
       {draft && (
         <div className="space-y-2 border-t border-gray-100 pt-3">
           {draft.needs_owner_attention && (
-            <div className="flex items-center gap-1.5 bg-amber-50 border border-amber-200 text-amber-700 text-xs rounded-lg px-3 py-2">
-              <span className="font-semibold">⚠ Needs attention</span>
+            <div className="flex items-start gap-1.5 bg-amber-50 border border-amber-200 text-amber-700 text-xs rounded-lg px-3 py-2">
+              <span className="font-semibold shrink-0">Needs attention</span>
               <span>— low-rating review. Review this reply carefully before posting.</span>
             </div>
           )}
 
-          <div className="text-xs text-gray-400 flex gap-3">
+          <div className="text-xs text-gray-400 flex gap-3 flex-wrap">
             <span>Tone: {draft.tone}</span>
             <span>Model: {draft.model}</span>
             <span
               className={
-                draft.status === "approved"
-                  ? "text-green-600 font-medium"
-                  : "text-gray-400"
+                draft.status === "approved" ? "text-green-600 font-medium" : "text-gray-400"
               }
             >
-              {draft.status === "approved" ? "✓ Approved" : "Draft"}
+              {draft.status === "approved" ? "Approved" : "Draft"}
             </span>
           </div>
 
@@ -203,7 +201,7 @@ function ReviewCard({
             )}
             <button
               onClick={copyDraft}
-              className="text-xs text-blue-600 hover:underline"
+              className="text-xs text-blue-600 hover:underline transition-colors"
             >
               {copied ? "Copied!" : "Copy"}
             </button>
@@ -225,7 +223,9 @@ export default function ReviewsPage() {
 
   useEffect(() => {
     if (!user) return;
-    apiFetch(`/businesses/${bizId}`).then((r) => r.json()).then((d) => setBizName(d.name ?? ""));
+    apiFetch(`/businesses/${bizId}`)
+      .then((r) => r.json())
+      .then((d) => setBizName(d.name ?? ""));
     apiFetch(`/businesses/${bizId}/reviews`)
       .then((r) => r.json())
       .then((data) => Array.isArray(data) && setReviews(data));
@@ -255,31 +255,35 @@ export default function ReviewsPage() {
   }
 
   if (authLoading) {
-    return <div className="min-h-screen flex items-center justify-center text-gray-500">Loading…</div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <p className="text-sm text-gray-400">Loading…</p>
+      </div>
+    );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white shadow-sm px-6 py-4">
-        <Link href={`/businesses/${bizId}/edit`} className="text-sm text-blue-600 hover:underline">
-          ← Back to {bizName || "business"}
-        </Link>
-      </header>
-
-      <main className="max-w-2xl mx-auto px-6 py-8 space-y-8">
+    <AppShell
+      user={user}
+      breadcrumbs={[
+        { label: "Dashboard", href: "/dashboard" },
+        { label: bizName || "Business", href: `/businesses/${bizId}/edit` },
+        { label: "Reviews & drafts" },
+      ]}
+    >
+      <div className="max-w-2xl space-y-8">
         <div>
-          <h1 className="text-xl font-semibold text-gray-800 mb-1">Reviews</h1>
+          <h1 className="text-xl font-semibold text-gray-900 mb-1">Reviews &amp; drafts</h1>
           <p className="text-sm text-gray-500">
-            Paste reviews here to generate reply drafts. Post replies manually in Google Business Profile.
+            Add reviews here to generate AI reply drafts. Post replies manually in Google Business Profile.
           </p>
         </div>
 
-        {/* Add review form */}
-        <div className="bg-white rounded-xl shadow-sm p-6">
-          <h2 className="text-base font-semibold text-gray-700 mb-4">Add a review</h2>
-          <form onSubmit={submitReview} className="space-y-3">
+        <div className="bg-white rounded-xl border border-gray-200 p-6">
+          <h2 className="text-base font-semibold text-gray-800 mb-4">Add a review</h2>
+          <form onSubmit={submitReview} className="space-y-4">
             <div>
-              <label className="block text-sm text-gray-600 mb-1">Rating</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Rating</label>
               <div className="flex gap-1">
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button
@@ -289,6 +293,7 @@ export default function ReviewsPage() {
                     className={`text-2xl transition-colors ${
                       n <= form.rating ? "text-yellow-400" : "text-gray-300"
                     }`}
+                    aria-label={`${n} star${n !== 1 ? "s" : ""}`}
                   >
                     ★
                   </button>
@@ -296,7 +301,9 @@ export default function ReviewsPage() {
               </div>
             </div>
             <div>
-              <label className="block text-sm text-gray-600 mb-1">Author name (optional)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Author name <span className="text-gray-400 font-normal">(optional)</span>
+              </label>
               <input
                 type="text"
                 value={form.author_name}
@@ -305,7 +312,7 @@ export default function ReviewsPage() {
               />
             </div>
             <div>
-              <label className="block text-sm text-gray-600 mb-1">Review text</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Review text</label>
               <textarea
                 required
                 rows={4}
@@ -314,7 +321,7 @@ export default function ReviewsPage() {
                 onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
               />
-              <p className="text-xs text-gray-400 text-right">{form.text.length}/2000</p>
+              <p className="text-xs text-gray-400 text-right mt-0.5">{form.text.length}/2000</p>
             </div>
             {formError && <p className="text-sm text-red-600">{formError}</p>}
             <button
@@ -327,11 +334,13 @@ export default function ReviewsPage() {
           </form>
         </div>
 
-        {/* Reviews list */}
         {reviews.length === 0 ? (
           <p className="text-sm text-gray-400 text-center py-8">No reviews yet. Add one above.</p>
         ) : (
           <div className="space-y-4">
+            <h2 className="text-sm font-semibold text-gray-700">
+              {reviews.length} review{reviews.length !== 1 ? "s" : ""}
+            </h2>
             {reviews.map((review) => (
               <ReviewCard
                 key={review.id}
@@ -342,7 +351,7 @@ export default function ReviewsPage() {
             ))}
           </div>
         )}
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }
