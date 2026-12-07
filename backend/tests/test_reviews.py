@@ -85,7 +85,29 @@ def test_list_reviews(client: TestClient) -> None:
     _add_review(client, biz_id, LOW_REVIEW)
     r = client.get(f"/businesses/{biz_id}/reviews")
     assert r.status_code == 200
-    assert len(r.json()) == 2
+    reviews = r.json()
+    assert len(reviews) == 2
+    returned_ratings = {rev["rating"] for rev in reviews}
+    assert returned_ratings == {5, 2}, f"Expected ratings {{5, 2}}, got {returned_ratings}"
+
+
+@pytest.mark.parametrize("rating", [1, 2, 3, 4, 5])
+def test_rating_round_trip(client: TestClient, rating: int) -> None:
+    """Every rating 1–5 must survive the full POST → GET round-trip unchanged."""
+    _register(client)
+    biz_id = _create_biz(client)
+    r = client.post(
+        f"/businesses/{biz_id}/reviews",
+        json={"author_name": "Tester", "rating": rating, "text": f"Rating {rating} review"},
+    )
+    assert r.status_code == 201
+    assert r.json()["rating"] == rating, f"POST response: expected {rating}, got {r.json()['rating']}"
+
+    r2 = client.get(f"/businesses/{biz_id}/reviews")
+    assert r2.status_code == 200
+    reviews = r2.json()
+    assert len(reviews) == 1
+    assert reviews[0]["rating"] == rating, f"GET response: expected {rating}, got {reviews[0]['rating']}"
 
 
 def test_add_review_invalid_rating(client: TestClient) -> None:
