@@ -7,6 +7,10 @@ interface ReviewLink {
   slug: string;
   public_url: string;
   click_count: number;
+  open_count: number;
+  copy_count: number;
+  skip_count: number;
+  whatsapp_count: number;
 }
 
 interface Props {
@@ -117,9 +121,12 @@ export default function ReviewLinkSection({ bizId, hasGoogleReviewUrl }: Props) 
             </button>
           </div>
 
-          <p className="text-xs text-gray-400">
-            {link.click_count} click{link.click_count !== 1 ? "s" : ""} recorded
-          </p>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs text-gray-500">
+            <span>{link.open_count} page opens</span>
+            <span>{link.copy_count} copy clicks</span>
+            <span>{link.skip_count} skips</span>
+            <span>{link.whatsapp_count} WhatsApp shares</span>
+          </div>
         </div>
       )}
     </div>

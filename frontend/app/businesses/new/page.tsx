@@ -38,9 +38,9 @@ export default function NewBusinessPage() {
         { label: "New business" },
       ]}
     >
-      <div className="max-w-xl">
+      <div className="max-w-xl w-full">
         <h1 className="text-xl font-semibold text-gray-900 mb-6">Add business</h1>
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
           <BusinessForm onSubmit={handleSubmit} submitLabel="Create business" />
         </div>
       </div>

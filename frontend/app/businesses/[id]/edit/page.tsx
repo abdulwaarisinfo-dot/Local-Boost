@@ -72,7 +72,7 @@ export default function EditBusinessPage() {
         { label: "Edit" },
       ]}
     >
-      <div className="max-w-xl space-y-6">
+      <div className="max-w-xl w-full space-y-6">
         <div className="flex items-start justify-between gap-3">
           <h1 className="text-xl font-semibold text-gray-900">Edit business</h1>
           <div className="flex items-center gap-2 flex-wrap justify-end">
@@ -97,7 +97,7 @@ export default function EditBusinessPage() {
           </div>
         ) : (
           <>
-            <div className="bg-white rounded-xl border border-gray-200 p-6">
+            <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
               <BusinessForm initial={initial!} onSubmit={handleSubmit} submitLabel="Save changes" />
             </div>
             <ReviewLinkSection
