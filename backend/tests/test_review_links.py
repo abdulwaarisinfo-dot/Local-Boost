@@ -102,10 +102,16 @@ def test_public_endpoint_fields(client: TestClient) -> None:
     r = client.get(f"/public/review-links/{slug}")
     assert r.status_code == 200
     body = r.json()
-    assert set(body.keys()) == {"business_name", "city", "google_review_url"}
+    assert {"business_name", "city", "google_review_url", "chips", "sentence_starters"} <= set(body.keys())
     assert body["business_name"] == BUSINESS_WITH_REVIEW_URL["name"]
     assert body["city"] == BUSINESS_WITH_REVIEW_URL["city"]
     assert body["google_review_url"] == BUSINESS_WITH_REVIEW_URL["google_review_url"]
+    # chips must be a non-empty list of objects with id/en/ur
+    assert isinstance(body["chips"], list) and len(body["chips"]) > 0
+    assert {"id", "en", "ur"} <= set(body["chips"][0].keys())
+    # sentence_starters must be a non-empty list with en/ur
+    assert isinstance(body["sentence_starters"], list) and len(body["sentence_starters"]) > 0
+    assert {"en", "ur"} <= set(body["sentence_starters"][0].keys())
 
 
 def test_public_endpoint_unknown_slug(client: TestClient) -> None:
@@ -140,3 +146,46 @@ def test_qr_returns_png(client: TestClient) -> None:
     assert r.headers["content-type"] == "image/png"
     # PNG magic bytes: \x89PNG
     assert r.content[:4] == b"\x89PNG"
+
+
+def test_event_increments(client: TestClient) -> None:
+    _register(client)
+    biz_id = _create_biz(client, BUSINESS_WITH_REVIEW_URL)
+    slug = client.post(f"/businesses/{biz_id}/review-link").json()["slug"]
+
+    for event_type in ("open", "copy", "skip", "whatsapp"):
+        r = client.post(f"/public/review-links/{slug}/event", json={"type": event_type})
+        assert r.status_code == 200, f"event {event_type} failed: {r.text}"
+
+    link = client.get(f"/businesses/{biz_id}/review-link").json()
+    assert link["open_count"] == 1
+    assert link["copy_count"] == 1
+    assert link["skip_count"] == 1
+    assert link["whatsapp_count"] == 1
+
+
+def test_event_unknown_slug(client: TestClient) -> None:
+    r = client.post("/public/review-links/doesnotexist999/event", json={"type": "open"})
+    assert r.status_code == 404
+
+
+def test_event_invalid_type(client: TestClient) -> None:
+    _register(client)
+    biz_id = _create_biz(client, BUSINESS_WITH_REVIEW_URL)
+    slug = client.post(f"/businesses/{biz_id}/review-link").json()["slug"]
+
+    r = client.post(f"/public/review-links/{slug}/event", json={"type": "invalid"})
+    assert r.status_code == 422
+
+
+def test_owner_response_includes_analytics_counts(client: TestClient) -> None:
+    _register(client)
+    biz_id = _create_biz(client, BUSINESS_WITH_REVIEW_URL)
+    slug = client.post(f"/businesses/{biz_id}/review-link").json()["slug"]
+
+    client.post(f"/public/review-links/{slug}/event", json={"type": "open"})
+    client.post(f"/public/review-links/{slug}/event", json={"type": "open"})
+
+    link = client.get(f"/businesses/{biz_id}/review-link").json()
+    assert {"open_count", "copy_count", "skip_count", "whatsapp_count"} <= set(link.keys())
+    assert link["open_count"] == 2
