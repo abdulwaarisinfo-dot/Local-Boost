@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
 import BusinessForm, { BusinessFormData } from "@/components/BusinessForm";
 import ReviewLinkSection from "@/components/ReviewLinkSection";
+import AppShell from "@/components/AppShell";
 import { apiFetch } from "@/lib/api";
 
 export default function EditBusinessPage() {
@@ -13,6 +14,7 @@ export default function EditBusinessPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const [initial, setInitial] = useState<Partial<BusinessFormData> | null>(null);
+  const [bizName, setBizName] = useState("");
   const [fetchError, setFetchError] = useState("");
 
   useEffect(() => {
@@ -22,7 +24,8 @@ export default function EditBusinessPage() {
         if (!r.ok) throw new Error("Not found");
         return r.json();
       })
-      .then((data) =>
+      .then((data) => {
+        setBizName(data.name ?? "");
         setInitial({
           name: data.name,
           category: data.category,
@@ -35,8 +38,8 @@ export default function EditBusinessPage() {
           google_review_url: data.google_review_url ?? "",
           services: data.services,
           service_area: data.service_area,
-        })
-      )
+        });
+      })
       .catch(() => setFetchError("Business not found"));
   }, [user, id]);
 
@@ -53,52 +56,57 @@ export default function EditBusinessPage() {
   }
 
   if (authLoading || (!initial && !fetchError)) {
-    return <div className="min-h-screen flex items-center justify-center text-gray-500">Loading…</div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <p className="text-sm text-gray-400">Loading…</p>
+      </div>
+    );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white shadow-sm px-6 py-4">
-        <Link href="/dashboard" className="text-sm text-blue-600 hover:underline">
-          ← Back to dashboard
-        </Link>
-      </header>
-      <main className="max-w-xl mx-auto px-6 py-8 space-y-8">
-        <div>
-          <h1 className="text-xl font-semibold text-gray-800 mb-6">Edit business</h1>
-          {fetchError ? (
-            <p className="text-red-600 text-sm">{fetchError}</p>
-          ) : (
-            <div className="bg-white rounded-xl shadow-sm p-6">
-              <BusinessForm initial={initial!} onSubmit={handleSubmit} submitLabel="Save changes" />
-            </div>
-          )}
-        </div>
-
-        {!fetchError && (
-          <ReviewLinkSection
-            bizId={id as string}
-            hasGoogleReviewUrl={!!initial?.google_review_url}
-          />
-        )}
-
-        {!fetchError && (
-          <div className="flex justify-center gap-6">
+    <AppShell
+      user={user}
+      breadcrumbs={[
+        { label: "Dashboard", href: "/dashboard" },
+        { label: bizName || "Business" },
+        { label: "Edit" },
+      ]}
+    >
+      <div className="max-w-xl space-y-6">
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="text-xl font-semibold text-gray-900">Edit business</h1>
+          <div className="flex items-center gap-2 flex-wrap justify-end">
             <Link
               href={`/businesses/${id}/reviews`}
-              className="text-sm text-blue-600 hover:underline"
+              className="text-xs font-medium text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap"
             >
-              Manage reviews & reply drafts →
+              Reviews &amp; drafts
             </Link>
             <Link
               href={`/businesses/${id}/review-card`}
-              className="text-sm text-blue-600 hover:underline"
+              className="text-xs font-medium text-gray-600 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap"
             >
-              Printable review card →
+              Review card
             </Link>
           </div>
+        </div>
+
+        {fetchError ? (
+          <div className="bg-red-50 border border-red-200 rounded-xl p-4">
+            <p className="text-sm text-red-700">{fetchError}</p>
+          </div>
+        ) : (
+          <>
+            <div className="bg-white rounded-xl border border-gray-200 p-6">
+              <BusinessForm initial={initial!} onSubmit={handleSubmit} submitLabel="Save changes" />
+            </div>
+            <ReviewLinkSection
+              bizId={id as string}
+              hasGoogleReviewUrl={!!initial?.google_review_url}
+            />
+          </>
         )}
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }
