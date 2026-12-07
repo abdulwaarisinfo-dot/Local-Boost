@@ -162,6 +162,41 @@ APP_BASE_URL=http://localhost:3000   # used to build /r/{slug} URLs in QR codes
 
 ---
 
+## Customer review helper (Milestone 2.5)
+
+The public `/r/{slug}` page is now a guided review helper. Every customer reaches the same Google review link — no sentiment routing.
+
+**What it does:**
+- Shows category-matched chips (e.g. "Great coffee", "Friendly staff") the customer can tap
+- Provides sentence starters to help start writing
+- Lets the customer type a draft in a textarea
+- **Copy & open Google** — copies the draft text to clipboard and opens the Google review page in a new tab, iOS-safe (tab opens synchronously before any async call)
+- **Skip** — goes straight to Google without copying
+- **WhatsApp share** — shares the draft + link via `wa.me`
+- Language toggle: English ↔ اردو (Urdu, with `dir="rtl"`)
+- Detects in-app browsers (Instagram, Facebook, WhatsApp) and shows a banner suggesting the system browser
+
+**Analytics** (no personal data stored):
+- `open_count`, `copy_count`, `skip_count`, `whatsapp_count` per link
+- Shown to the owner in the Review link section of the Edit page
+- Counters capped at 9,999; rate-limited per IP (60/min GET, 30/min per IP+slug for events)
+
+Updated backend endpoints:
+- `GET /public/review-links/{slug}` — now includes `chips` and `sentence_starters`
+- `POST /public/review-links/{slug}/event` — records `open | copy | skip | whatsapp`
+- `GET /businesses/{id}/review-link` — now returns `open_count`, `copy_count`, `skip_count`, `whatsapp_count`
+
+New dependency: `slowapi==0.1.9` (rate limiting)
+
+**E2E tests** (Playwright):
+```bash
+cd frontend
+npm run e2e -- --trace off
+```
+Devices: iPhone 13 (WebKit), Pixel 7 (Chromium), 320 px narrow. All API calls are mocked.
+
+---
+
 ## Switching to MongoDB Atlas
 
 Replace `MONGODB_URI` in `.env` with your Atlas connection string:
