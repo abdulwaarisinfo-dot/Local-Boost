@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 
 interface ReviewLink {
@@ -16,12 +16,22 @@ interface Props {
 
 export default function ReviewLinkSection({ bizId, hasGoogleReviewUrl }: Props) {
   const [link, setLink] = useState<ReviewLink | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [generating, setGenerating] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (!bizId) return;
+    apiFetch(`/businesses/${bizId}/review-link`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => { if (data) setLink(data); })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [bizId]);
+
   async function generate() {
-    setLoading(true);
+    setGenerating(true);
     setError("");
     try {
       const r = await apiFetch(`/businesses/${bizId}/review-link`, { method: "POST" });
@@ -34,7 +44,7 @@ export default function ReviewLinkSection({ bizId, hasGoogleReviewUrl }: Props) 
     } catch {
       setError("Could not connect to server");
     } finally {
-      setLoading(false);
+      setGenerating(false);
     }
   }
 
@@ -53,17 +63,18 @@ export default function ReviewLinkSection({ bizId, hasGoogleReviewUrl }: Props) 
   }
 
   return (
-    <div className="bg-white rounded-xl shadow-sm p-6">
-      <h2 className="text-base font-semibold text-gray-800 mb-1">Review request</h2>
+    <div className="bg-white rounded-xl border border-gray-200 p-6">
+      <h2 className="text-base font-semibold text-gray-800 mb-1">Review request link</h2>
       <p className="text-sm text-gray-500 mb-4">
-        Share this link or QR code with customers to collect Google reviews.
-        <br />
+        Share this link or QR code with customers to collect Google reviews.{" "}
         <span className="text-gray-400 text-xs">
           Find your Google review link in Google Business Profile → &ldquo;Get more reviews&rdquo;.
         </span>
       </p>
 
-      {!link && (
+      {loading ? (
+        <p className="text-sm text-gray-400">Loading…</p>
+      ) : !link ? (
         <>
           {!hasGoogleReviewUrl && (
             <p className="text-xs text-amber-600 mb-3">
@@ -72,24 +83,22 @@ export default function ReviewLinkSection({ bizId, hasGoogleReviewUrl }: Props) 
           )}
           <button
             onClick={generate}
-            disabled={loading || !hasGoogleReviewUrl}
+            disabled={generating || !hasGoogleReviewUrl}
             className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
           >
-            {loading ? "Generating…" : "Generate review link"}
+            {generating ? "Generating…" : "Generate review link"}
           </button>
           {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
         </>
-      )}
-
-      {link && (
+      ) : (
         <div className="space-y-4">
           <div className="flex items-center gap-2 flex-wrap">
             <code className="text-xs bg-gray-100 px-2 py-1 rounded break-all">{link.public_url}</code>
             <button
               onClick={copyUrl}
-              className="text-xs text-blue-600 hover:underline whitespace-nowrap"
+              className="text-xs font-medium text-blue-600 hover:underline whitespace-nowrap"
             >
-              {copied ? "Copied!" : "Copy"}
+              {copied ? "Copied!" : "Copy link"}
             </button>
           </div>
 
@@ -102,7 +111,7 @@ export default function ReviewLinkSection({ bizId, hasGoogleReviewUrl }: Props) 
             />
             <button
               onClick={downloadQr}
-              className="text-xs text-blue-600 hover:underline"
+              className="text-xs font-medium text-blue-600 hover:underline"
             >
               Download QR code
             </button>
