@@ -67,6 +67,17 @@ export default defineConfig({
         launchOptions,
       },
     },
+    {
+      // 320 px is the minimum width origin's review-page overflow test targets
+      name: "narrow-320",
+      testMatch: /review-page\.spec\.ts/,
+      use: {
+        browserName: "chromium",
+        ...devices["iPhone SE"],
+        viewport: { width: 320, height: 720 },
+        launchOptions,
+      },
+    },
     ...webkitProject,
   ],
 });
