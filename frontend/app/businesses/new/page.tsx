@@ -1,14 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
 import BusinessForm, { BusinessFormData } from "@/components/BusinessForm";
+import AppShell from "@/components/AppShell";
 import { apiFetch } from "@/lib/api";
 
 export default function NewBusinessPage() {
   const router = useRouter();
-  const { loading } = useAuth();
+  const { user, loading } = useAuth();
 
   async function handleSubmit(data: BusinessFormData) {
     const r = await apiFetch("/businesses", {
@@ -23,22 +23,27 @@ export default function NewBusinessPage() {
   }
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center text-gray-500">Loading…</div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <p className="text-sm text-gray-400">Loading…</p>
+      </div>
+    );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white shadow-sm px-6 py-4">
-        <Link href="/dashboard" className="text-sm text-blue-600 hover:underline">
-          ← Back to dashboard
-        </Link>
-      </header>
-      <main className="max-w-xl mx-auto px-6 py-8">
-        <h1 className="text-xl font-semibold text-gray-800 mb-6">Add business</h1>
-        <div className="bg-white rounded-xl shadow-sm p-6">
+    <AppShell
+      user={user}
+      breadcrumbs={[
+        { label: "Dashboard", href: "/dashboard" },
+        { label: "New business" },
+      ]}
+    >
+      <div className="max-w-xl">
+        <h1 className="text-xl font-semibold text-gray-900 mb-6">Add business</h1>
+        <div className="bg-white rounded-xl border border-gray-200 p-6">
           <BusinessForm onSubmit={handleSubmit} submitLabel="Create business" />
         </div>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }
