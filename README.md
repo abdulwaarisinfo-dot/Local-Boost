@@ -162,6 +162,30 @@ APP_BASE_URL=http://localhost:3000   # used to build /r/{slug} URLs in QR codes
 
 ---
 
+## Improved Add / Edit business form (Milestone 2.6)
+
+The Add and Edit business forms are redesigned for non-technical owners (target: under 2 minutes to complete).
+
+**Changes:**
+- **Category select** — 16 options (restaurant, cafe, bakery, salon, clinic, dental, pharmacy, gym, clothing, grocery, mobile/electronics, auto workshop, hotel, school, real estate, other); "Other" reveals a custom-text field. Legacy free-text categories map to the closest key automatically.
+- **Country / city cascade** — country select (27 countries, Pakistan first); for Pakistan, a city select with 15 major cities + "Other"; for other countries, a free-text city input.
+- **Phone with calling code** — country select auto-sets the calling code; national number field separately; combined into international format on save. Phone is optional — blank passes validation.
+- **Placeholders and helpers** — every field has grey example text; one-line helper text under complex fields (service area, Maps URL, Review URL, services).
+- **Google Review URL help** — inline host validation (red border + error); "Test link ↗" button when URL is valid; collapsible 4-step "How do I find this link?" guide.
+- **Services TagInput** — pill-style tag input; press Enter or comma to add; Backspace removes last tag; category-based suggestion chips (up to 6 per category); max 15 services.
+- **Required / optional marking** — required fields (name, category, country, city, Google Review URL) marked with red `*`; others marked `(optional)`.
+- **Completeness indicator** — live progress bar (0–100%) tracks the 6 optional fields; updates as the owner types.
+- **Mobile 375 px** — form card uses `p-4 sm:p-6`; `max-w-xl w-full` prevents edge overflow.
+
+**E2E tests** (Playwright):
+```bash
+cd frontend
+npx playwright test tests/business-form.spec.ts --project="Pixel 7" --trace off
+```
+8 tests: required-only create, all-fields create, Other category, Other city, chip add, chip remove, edit pre-fill, legacy category mapping.
+
+---
+
 ## Customer review helper (Milestone 2.5)
 
 The public `/r/{slug}` page is now a guided review helper. Every customer reaches the same Google review link — no sentiment routing.
