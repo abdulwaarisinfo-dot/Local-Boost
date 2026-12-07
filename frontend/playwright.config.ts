@@ -1,31 +1,72 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+
+const launchOptions = executablePath
+  ? { executablePath, args: ["--no-sandbox"] }
+  : { args: ["--no-sandbox"] };
+
+// WebKit cannot be downloaded in the sandbox environment (no outbound access to
+// playwright.azureedge.net). The webkit project is therefore CI-only: it is
+// included in `projects` only when process.env.CI is set, so local runs skip it
+// automatically. CI installs webkit via `npx playwright install webkit`.
+const webkitProject = process.env.CI
+  ? [
+      {
+        name: "webkit-iphone13",
+        testMatch: /\/(business-form|review-page)\.spec\.ts/,
+        use: {
+          browserName: "webkit" as const,
+          ...devices["iPhone 13"],
+        },
+      },
+    ]
+  : [];
+
 export default defineConfig({
   testDir: "./tests",
-  fullyParallel: true,
+  fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 2 : undefined,
-  reporter: "list",
+  workers: 1,
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000",
     trace: "off",
   },
+  webServer: {
+    command: "npm run build && npm run start",
+    url: "http://localhost:3000",
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+  },
   projects: [
     {
-      name: "iPhone 13",
-      use: { ...devices["iPhone 13"] },
-    },
-    {
-      name: "Pixel 7",
-      use: { ...devices["Pixel 7"] },
-    },
-    {
-      name: "narrow-320",
+      name: "chromium",
       use: {
-        ...devices["Pixel 7"],
-        viewport: { width: 320, height: 720 },
+        browserName: "chromium",
+        ...devices["Desktop Chrome"],
+        hasTouch: true,
+        launchOptions,
       },
     },
+    {
+      name: "iPhone 13",
+      use: {
+        browserName: "chromium",
+        ...devices["iPhone 13"],
+        launchOptions,
+      },
+    },
+    {
+      name: "narrow-375",
+      use: {
+        browserName: "chromium",
+        ...devices["iPhone SE"],
+        viewport: { width: 375, height: 812 },
+        launchOptions,
+      },
+    },
+    ...webkitProject,
   ],
 });

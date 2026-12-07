@@ -22,3 +22,6 @@ node_modules/
 .vscode/
 .idea/
 *.swp
+
+# Generated on-demand — do not commit
+docs/screenshots/
