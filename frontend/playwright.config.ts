@@ -35,7 +35,10 @@ export default defineConfig({
     trace: "off",
   },
   webServer: {
-    command: "npm run build && npm run start",
+    // Use the standalone server so tests run against the same runtime as the
+    // production deployment. The postbuild script copies .next/static into
+    // .next/standalone/.next/static, which is required for static asset delivery.
+    command: "npm run build && node .next/standalone/server.js",
     url: "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
