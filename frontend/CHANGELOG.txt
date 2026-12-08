@@ -1,61 +1,47 @@
-m26-rating-audit.zip — 2026-12-07
-==================================
+M2.6 Repair — testDir path fix and duplicate cleanup
+=====================================================
 
-This delivery adds test coverage for the rating data path, following an
-exhaustive end-to-end investigation into "every review shows as 5 stars."
+Problem 1: Playwright testDir mismatch (CI runs 0 tests)
+---------------------------------------------------------
+playwright.config.ts sets testDir: "./tests" (frontend/tests/).
+All 6 spec files were previously uploaded to frontend/test/ (singular).
+Playwright found no specs in CI → silent 0/0 pass on every run.
 
-INVESTIGATION RESULT
---------------------
-No data-path bug was found. Every path was verified correct:
+Fix: Move all 6 spec files from frontend/test/ to frontend/tests/.
+Content is unchanged (all files are byte-identical to what was in test/).
 
-  Form state        — defaults to 5, updates to N when star N is clicked
-  POST payload      — form.rating submitted as-is (intercepted and confirmed)
-  Backend schema    — ReviewIn.rating validated 1–5, no default override
-  Backend storage   — Review.rating stores the submitted value
-  Backend serializer — _to_review_response maps rating=r.rating explicitly
-  Frontend display  — ReviewCard renders <Stars rating={review.rating} />
-  Stars component   — "★".repeat(rating) + "☆".repeat(5 - rating)
+Files added at the correct path:
+  frontend/tests/business-form.spec.ts
+  frontend/tests/category-sync.spec.ts
+  frontend/tests/review-page.spec.ts
+  frontend/tests/reviews-fullstack.spec.ts
+  frontend/tests/reviews-rating-e2e.spec.ts
+  frontend/tests/reviews-stars.spec.ts
 
-All five ratings POST, store, and render correctly against the real backend
-(mongomock) through the full Next.js proxy stack. Screenshots attached.
+Files removed (wrong path, same content now at correct path):
+  frontend/test/business-form.spec.ts
+  frontend/test/category-sync.spec.ts
+  frontend/test/review-page.spec.ts
+  frontend/test/reviews-fullstack.spec.ts
+  frontend/test/reviews-rating-e2e.spec.ts
+  frontend/test/reviews-stars.spec.ts
 
-CHANGES
--------
+Problem 2: Duplicate serviceSuggestions.ts
+------------------------------------------
+frontend/components/serviceSuggestions.ts was identical to
+frontend/lib/serviceSuggestions.ts. No import in the codebase
+references the components/ version. It is dead code.
 
-backend/tests/test_reviews.py  (modified)
-  - test_list_reviews: now also asserts the returned rating SET equals {5, 2}
-  - NEW test_rating_round_trip[1..5]: parametrized test verifying that every
-    rating 1–5 survives the POST → GET round-trip unchanged, against mongomock.
-    This was the coverage gap: test_add_review had only ever asserted rating==5.
+frontend/lib/serviceSuggestions.ts is re-delivered in this ZIP
+(same content as already on origin/main) to confirm it is present
+before the components/ duplicate is deleted.
 
-frontend/tests/reviews-rating-e2e.spec.ts  (new)
-  - 4 parametrized Playwright tests (ratings 1–4).
-  - Intercepts POST requests to capture the actual JSON payload.
-  - Asserts the star picker sends the correct rating (not the default 5).
-  - Asserts the Stars span in the review list renders the correct filled/empty
-    star characters after submission.
+File removed (dead duplicate, no importers):
+  frontend/components/serviceSuggestions.ts
 
-frontend/tests/reviews-fullstack.spec.ts  (new)
-  - 2 Playwright tests against the REAL backend (no API mocks).
-  - beforeAll: registers a user + creates a business via the real API.
-  - Test 1: uses the form to submit ratings 1–5 sequentially and verifies
-    each rendered star span shows the correct ★/☆ pattern.
-  - Test 2: creates 5 reviews (ratings 1–5) via the API, then loads the page
-    and verifies every star span renders correctly.
+File kept (the canonical copy, required by BusinessForm.tsx and
+category-sync.spec.ts):
+  frontend/lib/serviceSuggestions.ts
 
-backend/app/chips.py  (modified — from m26-milestone-v2.zip)
-  Added 5 new chip sets and explicit _CATEGORY_CHIPS dispatch for all 16
-  M2.6 category keys. Included again for completeness.
-
-backend/tests/test_chips.py  (new — from m26-milestone-v2.zip)
-  3 chip mapping tests. Included again for completeness.
-
-frontend/tests/reviews-stars.spec.ts  (new — from m26-milestone-v2.zip)
-  6 unit tests for the Stars component. Included again for completeness.
-
-TEST COUNTS (clean clone + this ZIP)
---------------------------------------
-  backend:  85 passed  (up from 80: +5 new parametrized rating tests)
-  frontend: 153 Playwright (up from 147: +4 mocked e2e + 2 fullstack)
-
-NO FILES TO DELETE
+No backend changes in this ZIP. chips.py, test_reviews.py, and
+test_chips.py were already correct on origin/main.
