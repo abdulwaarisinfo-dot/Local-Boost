@@ -101,18 +101,44 @@ export default function ReviewCardPage() {
         {loadError ? (
           <p className="text-sm text-red-600">{loadError}</p>
         ) : (
-          <div className="flex flex-col items-center gap-6 text-center max-w-xs w-full border border-gray-200 rounded-2xl p-8 print:border-none print:rounded-none print:max-w-full">
-            <h2 className="text-2xl font-bold text-gray-900">{bizName || "…"}</h2>
+          <div
+            className="flex flex-col items-center gap-5 text-center max-w-xs w-full rounded-3xl shadow-md p-8 print:shadow-none print:rounded-none print:max-w-full"
+            style={{ backgroundColor: "#F9F5EE" }}
+          >
+            <h2 className="text-xl font-bold text-gray-900">{bizName || "…"}</h2>
 
             {link ? (
               <>
+                <p className="text-xs font-medium text-gray-400 tracking-wide uppercase -mb-2">
+                  Review us on Google
+                </p>
+
+                <p className="text-2xl font-bold text-gray-800 leading-snug">
+                  Tell us about your visit
+                </p>
+
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={qrSrc} alt="QR code" className="w-48 h-48" />
-                <div className="space-y-1">
-                  <p className="text-lg font-medium text-gray-700">Scan to leave us a review</p>
-                  <p className="text-sm text-gray-400" lang="ur">اپنے فون کیمرے سے اسکین کریں</p>
-                  <p className="text-xs text-gray-400 break-all mt-2">{link.public_url}</p>
-                </div>
+                <img
+                  src={qrSrc}
+                  alt="QR code for Google review"
+                  className="w-48 h-48"
+                  data-testid="review-qr-image"
+                />
+
+                <a
+                  href={link.public_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="no-print inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-5 py-2.5 rounded-full transition-colors"
+                  data-testid="scan-me-button"
+                >
+                  Scan Me
+                </a>
+
+                <p className="text-sm text-gray-500">
+                  Scan the QR code to review us on Google
+                </p>
+
                 <button
                   onClick={() => {
                     const a = document.createElement("a");
