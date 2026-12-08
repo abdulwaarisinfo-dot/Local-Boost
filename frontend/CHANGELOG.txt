@@ -1,41 +1,74 @@
-m26-ci-ubuntu24-fullstack — 2026-12-08
-======================================
+m26-tailwind-css-fix — 2026-12-08
+==================================
 
-File changed: .github/workflows/ci.yml
+Root cause
+----------
+The deployed frontend is completely unstyled because Next.js with
+`output: "standalone"` intentionally does NOT bundle `.next/static/`
+inside the standalone output. The production server (`server.js`) does
+`process.chdir(__dirname)` and resolves static assets from
+`.next/standalone/.next/static/`. That directory is never created by
+`next build` itself.
 
-Two fixes combined in one ZIP for the frontend-playwright job:
+The Docker deployment works because the Dockerfile explicitly copies the
+files:
+  COPY --from=builder /app/.next/static ./.next/static
 
-FIX 1 — Ubuntu 26.04 incompatibility (root cause of run #114 failure)
-----------------------------------------------------------------------
-  BEFORE: runs-on: ubuntu-latest
-  AFTER:  runs-on: ubuntu-24.04
+Render's native Node.js web service (Build: `npm run build`, Start:
+`node .next/standalone/server.js`) does NOT do this copy, so every
+`/_next/static/css/*.css` request returns a non-200 response — no
+Tailwind classes are applied.
 
-  GitHub changed ubuntu-latest to Ubuntu 26.04. Playwright 1.49.0 does
-  not have Ubuntu 26.04 in its known OS list, so
-  `npx playwright install --with-deps` exits non-zero and no browsers
-  are installed. Pinning to ubuntu-24.04 (Ubuntu Noble, LTS) restores
-  compatibility. The other two jobs (backend-tests, frontend-lint-build)
-  already passed on ubuntu-latest and are left unchanged.
+Tailwind compilation is NOT broken:
+  - globals.css has correct @tailwind directives
+  - tailwind.config.ts content paths cover ./app/**
+  - postcss.config.mjs is correct
+  - The compiled CSS (a4c24352547e8464.css, ~19 KB) contains all expected
+    utilities: min-h-screen, bg-gray-50, rounded-xl, shadow, bg-blue-600,
+    focus:ring-2
 
-FIX 2 — Missing MongoDB service and backend for reviews-fullstack tests
------------------------------------------------------------------------
-  The frontend-playwright job previously had no database or backend.
-  reviews-fullstack.spec.ts makes real HTTP calls to localhost:8000 and
-  would ECONNREFUSED once the browser install was fixed.
+Verification commands run:
+  npm run lint      → ✔ No ESLint warnings or errors
+  npm run build     → builds successfully (all routes)
+  curl /_next/static/css/*.css via standalone server WITHOUT fix → HTTP 400
+  curl /_next/static/css/*.css via standalone server WITH fix    → HTTP 200
 
-  Added to frontend-playwright:
-    services.mongodb  — mongo:7 on port 27017 with health check
-    actions/setup-python@v5 — Python 3.12
-    "Install backend dependencies" — pip install -r backend/requirements.txt
-    "Start backend" — uvicorn on port 8000 with /health poll (30s timeout)
+Files changed
+-------------
+1. frontend/package.json
+   Added "postbuild" script:
+     "postbuild": "cp -r .next/static .next/standalone/.next/static"
+   This runs automatically after every `npm run build` and places the
+   compiled static assets where the standalone server expects them.
+   Safe for Docker deployments (the copied files in standalone/ are also
+   present at .next/static/ from the Dockerfile's separate COPY step).
 
-  DATABASE_NAME for the Playwright run is localboost_playwright (separate
-  from the backend-tests database localboost_test) to avoid cross-job
-  data collisions if jobs ever run concurrently.
+2. frontend/playwright.config.ts
+   Changed webServer.command from:
+     "npm run build && npm run start"
+   to:
+     "npm run build && node .next/standalone/server.js"
+   Playwright tests now run against the same server runtime as production.
+   This makes CSS delivery failures detectable in CI automatically.
 
-No changes to backend-tests or frontend-lint-build jobs.
-No secrets introduced. No production data affected.
+3. frontend/tests/register-login-styles.spec.ts  (NEW FILE)
+   9 tests across /register and /login verifying:
+   - CSS assets load with HTTP 200 and Content-Type: text/css
+   - Outer wrapper has bg-gray-50 background (rgb(249, 250, 251), not white)
+   - Form card has rounded-xl border-radius (12px)
+   - Submit button has bg-blue-600 background (rgb(37, 99, 235))
+   - Email input has correct border styling (1px solid, rgb(209, 213, 219))
+   - No critical browser console errors on page load
+   All 9 passed locally against the production standalone server.
 
-Expected test count after this fix:
-  Local (no CI env):  165 tests in 6 files
-  CI (with webkit):   204 tests in 6 files
+No DELETE_FILES.txt entries — no files removed.
+
+Test count after this change
+-----------------------------
+  Local (no CI env):  165 + 9*3 = 192 tests in 7 files
+  CI (with webkit):   204 + 9*3 = 231 tests in 7 files
+  (new spec: 9 tests × 3 projects chromium/iPhone13/narrow-375;
+   webkit-iphone13 filter /business-form|review-page/ does not match it)
+
+Existing tests: 59/59 passed (chromium, excluding fullstack which needs
+a live backend).
