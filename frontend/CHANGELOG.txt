@@ -1,47 +1,41 @@
-M2.6 Repair — testDir path fix and duplicate cleanup
-=====================================================
+m26-ci-ubuntu24-fullstack — 2026-12-08
+======================================
 
-Problem 1: Playwright testDir mismatch (CI runs 0 tests)
----------------------------------------------------------
-playwright.config.ts sets testDir: "./tests" (frontend/tests/).
-All 6 spec files were previously uploaded to frontend/test/ (singular).
-Playwright found no specs in CI → silent 0/0 pass on every run.
+File changed: .github/workflows/ci.yml
 
-Fix: Move all 6 spec files from frontend/test/ to frontend/tests/.
-Content is unchanged (all files are byte-identical to what was in test/).
+Two fixes combined in one ZIP for the frontend-playwright job:
 
-Files added at the correct path:
-  frontend/tests/business-form.spec.ts
-  frontend/tests/category-sync.spec.ts
-  frontend/tests/review-page.spec.ts
-  frontend/tests/reviews-fullstack.spec.ts
-  frontend/tests/reviews-rating-e2e.spec.ts
-  frontend/tests/reviews-stars.spec.ts
+FIX 1 — Ubuntu 26.04 incompatibility (root cause of run #114 failure)
+----------------------------------------------------------------------
+  BEFORE: runs-on: ubuntu-latest
+  AFTER:  runs-on: ubuntu-24.04
 
-Files removed (wrong path, same content now at correct path):
-  frontend/test/business-form.spec.ts
-  frontend/test/category-sync.spec.ts
-  frontend/test/review-page.spec.ts
-  frontend/test/reviews-fullstack.spec.ts
-  frontend/test/reviews-rating-e2e.spec.ts
-  frontend/test/reviews-stars.spec.ts
+  GitHub changed ubuntu-latest to Ubuntu 26.04. Playwright 1.49.0 does
+  not have Ubuntu 26.04 in its known OS list, so
+  `npx playwright install --with-deps` exits non-zero and no browsers
+  are installed. Pinning to ubuntu-24.04 (Ubuntu Noble, LTS) restores
+  compatibility. The other two jobs (backend-tests, frontend-lint-build)
+  already passed on ubuntu-latest and are left unchanged.
 
-Problem 2: Duplicate serviceSuggestions.ts
-------------------------------------------
-frontend/components/serviceSuggestions.ts was identical to
-frontend/lib/serviceSuggestions.ts. No import in the codebase
-references the components/ version. It is dead code.
+FIX 2 — Missing MongoDB service and backend for reviews-fullstack tests
+-----------------------------------------------------------------------
+  The frontend-playwright job previously had no database or backend.
+  reviews-fullstack.spec.ts makes real HTTP calls to localhost:8000 and
+  would ECONNREFUSED once the browser install was fixed.
 
-frontend/lib/serviceSuggestions.ts is re-delivered in this ZIP
-(same content as already on origin/main) to confirm it is present
-before the components/ duplicate is deleted.
+  Added to frontend-playwright:
+    services.mongodb  — mongo:7 on port 27017 with health check
+    actions/setup-python@v5 — Python 3.12
+    "Install backend dependencies" — pip install -r backend/requirements.txt
+    "Start backend" — uvicorn on port 8000 with /health poll (30s timeout)
 
-File removed (dead duplicate, no importers):
-  frontend/components/serviceSuggestions.ts
+  DATABASE_NAME for the Playwright run is localboost_playwright (separate
+  from the backend-tests database localboost_test) to avoid cross-job
+  data collisions if jobs ever run concurrently.
 
-File kept (the canonical copy, required by BusinessForm.tsx and
-category-sync.spec.ts):
-  frontend/lib/serviceSuggestions.ts
+No changes to backend-tests or frontend-lint-build jobs.
+No secrets introduced. No production data affected.
 
-No backend changes in this ZIP. chips.py, test_reviews.py, and
-test_chips.py were already correct on origin/main.
+Expected test count after this fix:
+  Local (no CI env):  165 tests in 6 files
+  CI (with webkit):   204 tests in 6 files
