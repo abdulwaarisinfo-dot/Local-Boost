@@ -14,6 +14,10 @@ class Settings(BaseSettings):
     environment: str = "development"
     cors_origins: str = "http://localhost:3000"
     app_base_url: str = "http://localhost:3000"
+    # PUBLIC_BASE_URL is the externally reachable URL of the frontend used in
+    # QR codes, review-link cards and all public-facing URLs.  When omitted it
+    # falls back to APP_BASE_URL so existing deployments keep working.
+    public_base_url: Optional[str] = None
     openai_api_key: Optional[str] = None
     openai_model: str = "gpt-4o-mini"
     daily_draft_limit: int = 30
@@ -29,6 +33,11 @@ class Settings(BaseSettings):
                     "in production. Set a strong random value."
                 )
         return self
+
+    @property
+    def effective_base_url(self) -> str:
+        """Return PUBLIC_BASE_URL if set, else APP_BASE_URL."""
+        return (self.public_base_url or self.app_base_url).rstrip("/")
 
 
 settings = Settings()
