@@ -8,6 +8,7 @@ class ReviewIn(BaseModel):
     author_name: Optional[str] = None
     rating: int
     text: str
+    source: Literal["manual", "sample"] = "manual"
 
     @field_validator("rating")
     @classmethod
