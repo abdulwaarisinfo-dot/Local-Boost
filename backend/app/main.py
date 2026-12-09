@@ -5,12 +5,13 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from motor.motor_asyncio import AsyncIOMotorClient
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from slowapi.util import get_remote_address
 
 from app.database import init_db
+from app.limiter import limiter
 from app.routers import auth, businesses
+from app.routers.leads import router as leads_router
 from app.routers.review_links import owner_router, public_router
 from app.routers.reviews import router as reviews_router
 from app.settings import settings
@@ -27,8 +28,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Local Boost API", lifespan=lifespan)
 
-_limiter = Limiter(key_func=get_remote_address)
-app.state.limiter = _limiter
+app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 app.add_middleware(
@@ -44,6 +44,7 @@ app.include_router(businesses.router)
 app.include_router(owner_router)
 app.include_router(public_router)
 app.include_router(reviews_router)
+app.include_router(leads_router)
 
 
 @app.get("/health")
