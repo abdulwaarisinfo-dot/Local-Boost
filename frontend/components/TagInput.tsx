@@ -97,7 +97,7 @@ export default function TagInput({
         </div>
       )}
 
-      <p className="text-xs text-gray-400 mt-1">{tags.length}/{max} services</p>
+      <p className="text-xs text-gray-600 mt-1">{tags.length}/{max} services</p>
     </div>
   );
 }
