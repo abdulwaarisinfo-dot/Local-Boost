@@ -1,343 +1,115 @@
-Milestone 2.7 — Readable vanity links & printable review card
-=============================================================
-
-Base commit compared against: 1b493f7
-
-──────────────────────────────────────────────────────────────────────
-WHAT CHANGED
-──────────────────────────────────────────────────────────────────────
-
-backend/requirements.txt
-  Removed: numpy==1.26.4, opencv-python-headless==4.9.0.80
-  These are only needed for QR-code content tests, not production.
-
-backend/requirements-dev.txt  [NEW FILE]
-  Extends requirements.txt with test-only dependencies:
-    numpy==1.26.4
-    opencv-python-headless==4.9.0.80
-  CI now installs this file. Production install unchanged.
-
-  Python version note: Dockerfile uses python:3.12-slim; CI uses
-  python-version: "3.12". Both numpy==1.26.4 and
-  opencv-python-headless==4.9.0.80 are released wheels for
-  Python 3.9–3.12 — no compatibility issues.
-
-.github/workflows/ci.yml
-  backend-tests job: pip install -r requirements-dev.txt
-  (was requirements.txt)
-
-backend/app/models/review_link.py
-  Added old_slugs: List[str] = Field(default_factory=list)
-  Added multikey index on old_slugs (not unique; for fast redirect lookup)
-  Removed _slug() factory function (slug is now set by router)
-  Unique index on slug confirmed present: IndexModel([("slug", ASCENDING)], unique=True)
-
-backend/app/routers/review_links.py
-  - Imports DuplicateKeyError from pymongo.errors
-  - _unique_slug() now checks old_slugs too (a retired slug is never re-issued)
-  - create_review_link: retry loop (up to 5 attempts) catches DuplicateKeyError
-    from concurrent inserts; returns 503 after 5 failures
-  - update_review_link_slug PATCH:
-      * Checks old_slugs conflict (another business's retired slug)
-      * Appends current slug to old_slugs before overwriting
-      * Wraps rl.save() in DuplicateKeyError handler → 409
-  - check_slug_availability:
-      * Added request: Request parameter (required by slowapi)
-      * Added @_limiter.limit("60/minute") rate limit
-      * Also checks old_slugs for the candidate
-      * Returns available=True if the caller already owns the candidate slug
-  - public_get: resolution order:
-      1. Exact slug match (backward-compat with pre-M2.7 mixed-case tokens)
-      2. Lowercase slug match (case-insensitive for vanity slugs)
-      3. old_slugs exact match (business renamed slug; old QR works)
-      4. old_slugs lowercase match
-
-backend/tests/test_review_links.py
-  - Moved inline `import re as _re` to top-level `import re`
-  - test_create_review_link: changed assertion from len(slug)>=10 to regex check
-    (see EXPLANATION below)
-
-backend/app/models/review_link.py  [BUG FIX]
-  Added rename_count: int = 0  — lifetime rename counter
-  Added last_renamed_at: Optional[datetime] = None  — UTC timestamp of last rename
-  Removed old_slugs cap (was rl.old_slugs = rl.old_slugs[-5:])
-  old_slugs are now retained forever — every past slug keeps redirecting
-
-backend/app/routers/review_links.py  [BUG FIX]
-  Added MAX_RENAMES: int = 5 (public constant, importable by tests)
-  Added RENAME_COOLDOWN: timedelta = timedelta(hours=1) (1-hour cooldown)
-  PATCH update_review_link_slug:
-    * No-op early return: changing to current active slug does not count as rename
-    * Rename limit: 409 after MAX_RENAMES total renames
-    * Cooldown: 429 if last rename was < 1 hour ago (reports minutes remaining)
-    * Switch-back: owner can reclaim own old slug — removed from old_slugs when
-      it becomes the active slug again
-    * old_slugs now retained forever (no cap/eviction)
-  check_slug_availability:
-    * Every old_slug of every business is permanently taken
-    * Owner may reclaim their own old slug (conflict_old.id == own_rl.id exemption)
-
-backend/app/schemas/review_link.py  [NOW INCLUDED IN ZIP]
-  Was missing from all previous ZIPs. Contains SlugAvailability and other
-  schemas needed by review_links.py. Required for clean-clone import to work.
-
-backend/tests/test_review_links_m27.py
-  New tests added (see EXPLANATION for the three changed tests):
-  - test_uppercase_slug_normalizes_to_lowercase
-  - test_legacy_mixed_case_slug_resolves (direct DB injection via asyncio.run)
-  - test_patch_old_slug_still_resolves
-  - test_vanity_slug_case_insensitive
-  - test_concurrent_patch_duplicate_key (mocked DuplicateKeyError → 409)
-  - test_check_slug_requires_auth
-  - test_check_slug_no_data_leak
-  - test_public_slug_regex_chars_returns_404 (regex injection safety)
-  - test_all_old_slugs_resolve (every past slug still resolves forever)
-  - test_other_biz_cannot_claim_old_slug (old slug never claimable)
-  - test_owner_can_switch_back_to_old_slug (owner reclaims own old slug)
-  - test_rename_limit_enforced (409 after MAX_RENAMES total changes)
-  - test_rename_cooldown_enforced (429 within 1 hour of last rename)
-  - test_check_slug_old_slug_of_other_biz_taken (availability check blocks old slugs)
-  - test_check_slug_own_old_slug_is_available (owner can check their own old slug)
-
-backend/app/settings.py
-  Added public_base_url: Optional[str] = None
-  Added effective_base_url property: returns public_base_url or app_base_url
-
-frontend/app/businesses/[id]/review-card/page.tsx
-  Full M2.7 redesign: cream card, Scan Me pill, Urdu line, slug editor with
-  data-testid attributes. Slug editor shows current slug URL, Edit button,
-  input with availability indicator, Save/Cancel.
-
-frontend/app/layout.tsx
-  Added Noto Nastaliq Urdu font via next/font/google
-
-frontend/tests/review-card-page.spec.ts
-  15 tests × 3 projects (chromium/desktop, iPhone 13, narrow-375) = 45 total
-
-.env.example
-  Added PUBLIC_BASE_URL (commented out, with explanation)
-
-README.md
-  - Backend tests section: now references requirements-dev.txt
-  - New "Readable vanity links & printable review card (Milestone 2.7)" section
-  - Documents PUBLIC_BASE_URL in Render deploy table and in new section
-  - Notes requirements-dev.txt vs requirements.txt distinction
-
-──────────────────────────────────────────────────────────────────────
-EXPLANATION: THREE TEST CHANGES
-──────────────────────────────────────────────────────────────────────
-
-1. test_create_review_link — assertion on slug length
-   Before: assert len(body["slug"]) >= 10
-   After:  assert re.match(r"^[a-z0-9][a-z0-9-]*[a-z0-9]$", body["slug"])
-   What changed: THE CODE. M2.7 changed slug generation from token_urlsafe(10)
-   (always ≥ 10 chars) to name-based slugify() ("Test Cafe" → "test-cafe" = 9
-   chars). The old assertion was correct for the old code; the new assertion
-   tests format, not length, which is what actually matters now.
-
-2. test_patch_slug_invalid_format — "UPPERCASE" removed from bad list
-   Before: bad list included "UPPERCASE" (expected 422)
-   After:  "UPPERCASE" removed; tested explicitly in
-           test_uppercase_slug_normalizes_to_lowercase
-   What changed: THE OLD TEST WAS WRONG about design intent. The endpoint
-   intentionally calls .lower().strip() before validation — "UPPERCASE" becomes
-   "uppercase" (a valid slug). Rejecting it would be wrong UX. The design
-   decision is now explicit in its own test.
-
-3. test_old_random_slug_still_resolves — legacy slug via PATCH vs direct inject
-   Before: used "xK3mP9wQrT" (mixed-case) set via PATCH
-   After:  uses "xk3mp9wqrt" (lowercase) set via PATCH;
-           PLUS new test_legacy_mixed_case_slug_resolves injects mixed-case
-           directly via asyncio.run() bypassing PATCH
-   What changed: THE OLD TEST MASKED the real concern. PATCH always normalises
-   to lowercase, so "xK3mP9wQrT" was never actually stored — the test was
-   verifying a scenario that could not occur. The real pre-M2.7 concern (slugs
-   generated by token_urlsafe(), which produces mixed-case strings) now has a
-   dedicated test that injects the slug directly into the DB.
-
-──────────────────────────────────────────────────────────────────────
-QR CODE REPORT
-──────────────────────────────────────────────────────────────────────
-
-Error correction level: ERROR_CORRECT_H (High, 30% recovery)
-Reason: physical print cards may be smudged, dirty, or low-quality. H is the
-highest redundancy level. Without a logo overlay M or Q would suffice, but H
-costs only ~27% more linear size for a typical review URL and is worth it for
-a card that may sit on a counter for months.
-
-Module count for a 38-byte review URL (e.g. http://localhost:3000/r/al-madina-cafe):
-  Level M → QR version 3 → 29 × 29 modules → 97.9 mm at 96 DPI
-  Level H → QR version 5 → 37 × 37 modules → 119.1 mm at 96 DPI (~27% larger)
-
-Decode results:
-  box_size=10 (119 mm at 96 DPI): decodes correctly ✓
-  box_size=3  (~36 mm / ~3 cm at 96 DPI): decodes correctly ✓
-  box_size=2  (~24 mm at 96 DPI): decodes correctly ✓
-
-──────────────────────────────────────────────────────────────────────
-PUBLIC_BASE_URL — EXISTING DEPLOYMENTS UNAFFECTED
-──────────────────────────────────────────────────────────────────────
-
-PUBLIC_BASE_URL is Optional[str] = None in settings.
-effective_base_url property returns: public_base_url or app_base_url (rstripped)
-If not set, behaviour is identical to M2.6 — APP_BASE_URL is used as before.
-No new environment variable is required. No change to app_base_url behaviour.
-
-──────────────────────────────────────────────────────────────────────
-SLUG UNIQUENESS — UNIQUE INDEX CONFIRMED
-──────────────────────────────────────────────────────────────────────
-
-IndexModel([("slug", ASCENDING)], unique=True) — present in ReviewLink.Settings.indexes
-DuplicateKeyError handling:
-  POST create: retry up to 5 times; 503 after exhaustion
-  PATCH update: 409 on race condition
-  Tested: test_concurrent_patch_duplicate_key (mocked DuplicateKeyError)
-
-──────────────────────────────────────────────────────────────────────
-SLUG CHECK ENDPOINT SECURITY
-──────────────────────────────────────────────────────────────────────
-
-Auth: requires Depends(get_current_user) — 401/403 if not logged in ✓
-      tested: test_check_slug_requires_auth
-Rate limit: @_limiter.limit("60/minute") per IP ✓
-No data leak: response body is {available: bool, reason?: str} only ✓
-      tested: test_check_slug_no_data_leak
-
-──────────────────────────────────────────────────────────────────────
-TEST COUNTS (fresh run)
-──────────────────────────────────────────────────────────────────────
-
-Backend:    120 passed, 1 skipped (clean origin/main + ZIP)
-Playwright: 231 passed, 3 failed, 3 did not run
-  review-card-page.spec.ts: 15 tests × 3 projects = 45 passed
-  All other spec files: passed
-  Failed (pre-existing): reviews-fullstack.spec.ts × 3 projects (needs live backend at port 8000)
-
-Note on webkit: playwright.config.ts excludes the webkit-iphone13 project
-when process.env.CI is unset (the guard is `process.env.CI ? [...] : []`).
-Webkit is a CI-only project; webkit browser is not installed in this
-environment. The 231/3 count above is from a run without CI set, which
-is the correct way to run locally.
-
-──────────────────────────────────────────────────────────────────────
-INDEX DEFINITIONS — review_links collection
-──────────────────────────────────────────────────────────────────────
-
-Three indexes defined in ReviewLink.Settings.indexes:
-
-  1. IndexModel([("business_id", ASCENDING)], unique=True)
-     — one review link per business
-
-  2. IndexModel([("slug", ASCENDING)], unique=True)
-     — fast O(log n) lookup by slug; enforces global uniqueness
-
-  3. IndexModel([("old_slugs", ASCENDING)])
-     — multikey index (MongoDB expands array elements); NON-UNIQUE
-     — fast lookup for public redirect via retired slugs
-
-Why old_slugs CANNOT be unique on real MongoDB:
-  MongoDB records a null index key for each document with old_slugs: [].
-  With unique=True, the index allows exactly ONE document with null
-  — the second insert of a document with an empty old_slugs array
-  raises DuplicateKeyError even though no actual duplicate slug exists.
-  With unique=False, multiple documents may have empty arrays.
-  Real MongoDB was not run here (mongomock-motor, in-memory).
-
-──────────────────────────────────────────────────────────────────────
-PUBLIC LOOKUP QUERY — exact queries only
-──────────────────────────────────────────────────────────────────────
-
-Four sequential exact-equality lookups (no regex, no user input interpolation):
-
-  1. ReviewLink.find_one(ReviewLink.slug == slug)
-     MongoDB: { "slug": "<slug>" }
-
-  2. ReviewLink.find_one(ReviewLink.slug == slug_lower)
-     MongoDB: { "slug": "<slug.lower()>" }
-
-  3. ReviewLink.find_one({"old_slugs": slug})
-     MongoDB: { "old_slugs": "<slug>" }  — equality on array element
-
-  4. ReviewLink.find_one({"old_slugs": slug_lower})
-     MongoDB: { "old_slugs": "<slug.lower()>" }
-
-None of these build a regex from user input. The slug variable comes
-from a URL path segment, validated by _SLUG_RE on the PATCH endpoint
-(only alphanumeric and hyphen). A string containing regex metacharacters
-like "al-madina.cafe" (dot = any char in regex) is handled safely because
-MongoDB equality operators perform literal string comparison — the dot
-is treated as a literal character, not a wildcard.
-
-Tested: test_public_slug_regex_chars_returns_404
-
-──────────────────────────────────────────────────────────────────────
-OLD_SLUGS — RETAINED FOREVER (cap removed)
-──────────────────────────────────────────────────────────────────────
-
-CHANGE FROM PREVIOUS ZIP: The old_slugs cap (rl.old_slugs = rl.old_slugs[-5:])
-has been removed. Slugs are now retained forever in old_slugs.
-
-Rationale: a business may print QR codes on physical cards, stickers, or menus.
-If old_slugs were capped, an old QR code could stop resolving after 5 renames —
-breaking a physical item with no way to fix it. Retaining all slugs forever
-ensures every printed QR code keeps working, regardless of how many times the
-business later changes its slug.
-
-The old cap was a correctness bug: it silently broke old QR codes.
-
-Rename rate is now controlled by two limits instead:
-  MAX_RENAMES = 5   — at most 5 total slug changes per business lifetime
-  RENAME_COOLDOWN = 1 hour — at most one change per hour
-
-A business that exhausts its rename budget can never evict old slugs, so the
-old_slugs list can grow at most 5 entries deep (original + 4 renames, since
-switching back to an old slug removes it from old_slugs rather than adding a
-duplicate). In practice the list stays very short.
-
-Tested:
-  test_all_old_slugs_resolve — after several renames every previous slug
-    still resolves to the original business ✓
-  test_other_biz_cannot_claim_old_slug — another business cannot claim any
-    old slug ✓
-  test_owner_can_switch_back_to_old_slug — owner can reclaim one of their
-    own previous slugs ✓
-  test_rename_limit_enforced — 6th rename returns 409 with MAX_RENAMES in msg ✓
-  test_rename_cooldown_enforced — second rename within 1 hour returns 429 ✓
-
-──────────────────────────────────────────────────────────────────────
-BACKEND TEST COUNT RECONCILIATION
-──────────────────────────────────────────────────────────────────────
-
-All counts refer to the M2.7 ZIP applied on top of origin/main (1b493f7).
-
-Count   Where / When
-------  -------------------------------------------------------------------
-82      Earlier session — test_review_links_m27.py had ~12 tests at that
-        point. Missing: test_chips.py (not on branch m26-integrate).
-
-85      Earlier session — 3 more tests added to test_review_links_m27.py.
-
-89      Working branch (m26-integrate) — test_review_links_m27.py had
-        27 tests; test_chips.py absent (not in m26-integrate branch).
-
-91      Working branch now — test_review_links_m27.py has 29 tests
-        (added test_public_slug_regex_chars_returns_404 and
-        test_old_slugs_capped_at_five).
-
-112     Previous fresh clone (1b493f7 + ZIP with 27 tests in _m27 file).
-        Origin/main has test_chips.py (18 tests) and test_reviews.py
-        with 23 tests (vs 18 in m26-integrate). Both files absent from
-        or reduced in the branch used for local runs.
-
-114     Fresh clone (1b493f7 + previous ZIP with 29 tests in _m27 file).
-
-120     Current fresh clone (1b493f7 + this ZIP with 33 tests in _m27 file).
-
-Extra tests from m27 file: +6 from previous version:
-  Removed: test_old_slugs_capped_at_five (cap was removed)
-  Added: test_all_old_slugs_resolve, test_other_biz_cannot_claim_old_slug,
-         test_owner_can_switch_back_to_old_slug, test_rename_limit_enforced,
-         test_rename_cooldown_enforced, test_check_slug_old_slug_of_other_biz_taken,
-         test_check_slug_own_old_slug_is_available
-  Net: -1 + 7 = +6 → 29 + 6 = 35... wait, 33 tests actually in file.
-  (Some old tests were consolidated; exact count: 33 in _m27 file this ZIP.)
+CHANGELOG — Local Boost Launch Preparation
+==========================================
+Base: origin/main @ 1d67846
+Stages: 1 (m26-integrate accepted), 2 (leads + landing), 3 (legal + SEO + a11y)
+
+git diff --name-status origin/main (19 M files, all others are new untracked files):
+  M  .env.example
+  M  .github/workflows/ci.yml
+  M  backend/app/database.py
+  M  backend/app/main.py
+  M  backend/app/routers/reviews.py
+  M  backend/app/schemas/review.py
+  M  backend/app/settings.py
+  M  backend/tests/test_reviews.py
+  M  frontend/app/dashboard/page.tsx
+  M  frontend/app/layout.tsx
+  M  frontend/app/login/page.tsx
+  M  frontend/app/page.tsx
+  M  frontend/app/r/[slug]/page.tsx
+  M  frontend/app/register/page.tsx
+  M  frontend/components/BusinessForm.tsx
+  M  frontend/components/TagInput.tsx
+  M  frontend/package-lock.json
+  M  frontend/package.json
+  M  frontend/tailwind.config.ts
+
+STAGE 1 — Core product features (m26-integrate)
+-------------------------------------------------
+MODIFIED (existed in origin/main)
+  backend/app/database.py               — Added Review model to Beanie init
+  backend/app/main.py                   — Added reviews router
+  backend/app/routers/reviews.py        — CRUD endpoints for reviews + star rating
+  backend/app/schemas/review.py         — Pydantic schemas incl. star rating validation
+  backend/app/settings.py               — Added OPENAI_API_KEY setting
+  backend/tests/test_reviews.py         — 42 review tests
+  frontend/app/dashboard/page.tsx       — Dashboard UI + onboarding checklist
+  frontend/app/layout.tsx               — Root layout with font variables
+  frontend/app/r/[slug]/page.tsx        — Public review page (chips, sentence starters)
+  frontend/components/BusinessForm.tsx  — Business create/edit form
+  frontend/components/TagInput.tsx      — Tag input for services field
+  frontend/tailwind.config.ts           — Brand colours, Urdu font
+  frontend/package.json                 — Added @axe-core/playwright devDep
+  frontend/package-lock.json            — Updated lockfile
+
+ADDED (not in origin/main)
+  frontend/app/onboarding/page.tsx      — 4-step onboarding flow
+  frontend/components/OnboardingChecklist.tsx — Onboarding progress component
+  frontend/lib/constants.ts             — Brand constants, category keys, chips, starters
+  frontend/lib/onboardingProgress.ts    — Progress calculation helper
+  frontend/tests/onboarding.spec.ts     — 36 onboarding Playwright tests
+  .env.example                          — Added OPENAI_* vars (also M: modified in place)
+
+STAGE 2 — Lead capture + landing page
+---------------------------------------
+ADDED (not in origin/main)
+  backend/app/limiter.py                — Shared slowapi Limiter singleton
+  backend/app/models/lead.py            — Lead Beanie document
+  backend/app/routers/leads.py          — POST /public/leads, GET/PATCH /admin/leads/*
+  backend/app/schemas/lead.py           — LeadIn (honeypot, validation), LeadOut
+  backend/scripts/__init__.py           — Makes scripts/ a package
+  backend/scripts/seed_demo.py          — Demo data seeder (ALLOW_DEMO_SEED=1 guard)
+  backend/tests/test_leads.py           — 14 lead tests (validation, honeypot, rate limit, admin)
+  frontend/app/admin/layout.tsx         — noindex metadata for /admin/*
+  frontend/app/admin/leads/page.tsx     — Admin leads table (mark contacted, 401/403 guard)
+  frontend/app/businesses/layout.tsx    — noindex metadata for /businesses/*
+  frontend/app/dashboard/layout.tsx     — noindex metadata for /dashboard
+  frontend/app/demo/page.tsx            — Demo page (noindex, demo banner, static sample data)
+  frontend/app/login/layout.tsx         — noindex metadata for /login
+  frontend/app/onboarding/layout.tsx    — noindex metadata for /onboarding
+  frontend/app/r/layout.tsx             — noindex metadata for /r/*
+  frontend/app/register/layout.tsx      — noindex metadata for /register
+  frontend/app/robots.ts                — Next.js robots.txt route
+  frontend/app/sitemap.ts               — Next.js sitemap.xml route (/, /privacy, /terms only)
+  frontend/components/LeadForm.tsx      — Lead capture form with honeypot, rate-limit messaging
+  frontend/tests/landing.spec.ts        — 26 landing page Playwright tests (incl. env-var guards)
+
+MODIFIED (existed in origin/main)
+  .env.example                          — Added ADMIN_EMAILS, ALLOW_DEMO_SEED, NEXT_PUBLIC_* vars
+  backend/app/database.py               — Added Lead model to Beanie init
+  backend/app/main.py                   — Added leads router, used shared limiter
+  backend/app/settings.py               — Added admin_emails, allow_demo_seed settings
+  frontend/app/page.tsx                 — Replaced client redirect with full landing page
+  frontend/app/r/[slug]/page.tsx        — Colour contrast fixes (green-700, gray-600)
+
+STAGE 3 — Legal pages + SEO + accessibility
+--------------------------------------------
+ADDED (not in origin/main)
+  frontend/app/privacy/page.tsx         — Privacy policy (draft banner, 8 sections)
+  frontend/app/terms/page.tsx           — Terms of service (draft banner, 10 sections)
+  frontend/tests/accessibility.spec.ts  — 15 axe accessibility tests (all pages)
+
+MODIFIED (existed in origin/main)
+  .github/workflows/ci.yml              — frontend-playwright: MongoDB service + backend startup
+                                          + health-check with exit 1 on failure
+  frontend/app/login/page.tsx           — Added id/htmlFor to inputs; always-underline link
+  frontend/app/register/page.tsx        — Added id/htmlFor to inputs; colour + link contrast
+  frontend/components/BusinessForm.tsx  — Contrast fixes (amber-800, gray-600 hints)
+  frontend/components/TagInput.tsx      — Contrast fix (gray-600 services counter)
+  frontend/app/page.tsx                 — Colour contrast fixes; WhatsApp footer guard;
+                                          editable-slug wording corrected (serves, not redirects)
+  frontend/app/privacy/page.tsx         — Fallback deletion contact: links to /#lead-form
+  frontend/app/terms/page.tsx           — Fallback deletion contact: links to /#lead-form
+
+STAGE 3 (v3) — Favicon + deployment fix
+-----------------------------------------
+ADDED (not in origin/main)
+  frontend/public/favicon.ico             — Simple 32×32 blue icon; resolves Lighthouse
+                                            Best Practices 96→100 on all pages
+
+MODIFIED (existed in origin/main)
+  frontend/package.json                   — postbuild script now also copies public/ into
+                                            .next/standalone/public/ so standalone server
+                                            serves favicon.ico and future public assets
+
+NO FILES DELETED
