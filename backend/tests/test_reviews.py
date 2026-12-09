@@ -259,6 +259,51 @@ def test_missing_api_key_returns_503(client: TestClient) -> None:
     _use_fake_provider()
 
 
+def test_review_source_defaults_to_manual(client: TestClient) -> None:
+    """POST without source field stores source='manual'."""
+    _register(client)
+    biz_id = _create_biz(client)
+    r = client.post(f"/businesses/{biz_id}/reviews", json=REVIEW)
+    assert r.status_code == 201
+    assert r.json()["source"] == "manual"
+
+
+def test_review_source_sample(client: TestClient) -> None:
+    """POST with source='sample' stores and returns source='sample'."""
+    _register(client)
+    biz_id = _create_biz(client)
+    r = client.post(
+        f"/businesses/{biz_id}/reviews",
+        json={**REVIEW, "source": "sample"},
+    )
+    assert r.status_code == 201
+    assert r.json()["source"] == "sample"
+
+
+def test_review_source_in_list_response(client: TestClient) -> None:
+    """GET /businesses/{id}/reviews includes the source field for each review."""
+    _register(client)
+    biz_id = _create_biz(client)
+    client.post(f"/businesses/{biz_id}/reviews", json=REVIEW)
+    client.post(f"/businesses/{biz_id}/reviews", json={**LOW_REVIEW, "source": "sample"})
+    r = client.get(f"/businesses/{biz_id}/reviews")
+    assert r.status_code == 200
+    reviews = r.json()
+    sources = {rev["source"] for rev in reviews}
+    assert sources == {"manual", "sample"}
+
+
+def test_review_source_invalid_value(client: TestClient) -> None:
+    """POST with an unrecognised source value returns 422."""
+    _register(client)
+    biz_id = _create_biz(client)
+    r = client.post(
+        f"/businesses/{biz_id}/reviews",
+        json={**REVIEW, "source": "unknown"},
+    )
+    assert r.status_code == 422
+
+
 def test_review_instructions_only_in_user_prompt() -> None:
     """
     Confirm the system prompt never contains review text.
