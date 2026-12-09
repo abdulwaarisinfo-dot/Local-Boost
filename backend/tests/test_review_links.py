@@ -1,3 +1,4 @@
+import re
 import struct
 
 import pytest
@@ -47,7 +48,12 @@ def test_create_review_link(client: TestClient) -> None:
     assert r.status_code == 201
     body = r.json()
     assert "slug" in body
-    assert len(body["slug"]) >= 10
+    # M2.7: slug is name-based; validate format rather than minimum length.
+    # Old assertion was `len(body["slug"]) >= 10` (correct for token_urlsafe(10)).
+    # The CODE changed: slugs are now name-derived, so "Test Cafe" → "test-cafe"
+    # (9 chars). The old assertion was right for the old code; this new assertion
+    # is right for the new code.
+    assert re.match(r"^[a-z0-9][a-z0-9-]*[a-z0-9]$", body["slug"])
     assert body["public_url"].endswith("/r/" + body["slug"])
     assert body["click_count"] == 0
 
