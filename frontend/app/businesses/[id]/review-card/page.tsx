@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
@@ -12,6 +12,11 @@ interface ReviewLink {
   public_url: string;
 }
 
+interface SlugAvailability {
+  available: boolean;
+  reason?: string; // "reserved" | "taken" | "invalid_format"
+}
+
 export default function ReviewCardPage() {
   const { id } = useParams<{ id: string }>();
   const { user, loading: authLoading } = useAuth();
@@ -21,6 +26,15 @@ export default function ReviewCardPage() {
   const [loadError, setLoadError] = useState("");
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState("");
+
+  // Slug editor state
+  const [editingSlug, setEditingSlug] = useState(false);
+  const [slugDraft, setSlugDraft] = useState("");
+  const [slugAvail, setSlugAvail] = useState<SlugAvailability | null>(null);
+  const [slugChecking, setSlugChecking] = useState(false);
+  const [slugSaving, setSlugSaving] = useState(false);
+  const [slugError, setSlugError] = useState("");
+  const checkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -54,6 +68,64 @@ export default function ReviewCardPage() {
     }
   }
 
+  function startEditSlug() {
+    setSlugDraft(link?.slug ?? "");
+    setSlugAvail(null);
+    setSlugError("");
+    setEditingSlug(true);
+  }
+
+  function cancelEditSlug() {
+    setEditingSlug(false);
+    setSlugDraft("");
+    setSlugAvail(null);
+    setSlugError("");
+    if (checkTimer.current) clearTimeout(checkTimer.current);
+  }
+
+  function onSlugInput(value: string) {
+    setSlugDraft(value);
+    setSlugAvail(null);
+    setSlugError("");
+    if (checkTimer.current) clearTimeout(checkTimer.current);
+    if (!value) return;
+    checkTimer.current = setTimeout(async () => {
+      setSlugChecking(true);
+      try {
+        const r = await apiFetch(
+          `/businesses/${id}/review-link/slug/check?slug=${encodeURIComponent(value)}`
+        );
+        if (r.ok) setSlugAvail(await r.json());
+      } finally {
+        setSlugChecking(false);
+      }
+    }, 400);
+  }
+
+  async function saveSlug() {
+    if (!slugDraft) return;
+    setSlugSaving(true);
+    setSlugError("");
+    try {
+      const r = await apiFetch(`/businesses/${id}/review-link`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: slugDraft }),
+      });
+      const body = await r.json();
+      if (!r.ok) {
+        setSlugError(body.detail ?? "Could not save slug");
+      } else {
+        setLink(body);
+        setEditingSlug(false);
+      }
+    } catch {
+      setSlugError("Could not connect to server");
+    } finally {
+      setSlugSaving(false);
+    }
+  }
+
   if (authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -63,6 +135,18 @@ export default function ReviewCardPage() {
   }
 
   const qrSrc = `/api/businesses/${id}/review-link/qr.png`;
+
+  // Availability indicator label
+  const availLabel =
+    slugChecking ? "checking…"
+    : slugAvail === null ? ""
+    : slugAvail.available ? "available"
+    : slugAvail.reason === "reserved" ? "reserved word"
+    : slugAvail.reason === "invalid_format" ? "invalid format"
+    : "already taken";
+
+  const availColor =
+    slugAvail?.available ? "text-green-600" : "text-red-600";
 
   return (
     <AppShell
@@ -79,24 +163,32 @@ export default function ReviewCardPage() {
           body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           .no-print { display: none !important; }
         }
+        .urdu {
+          font-family: var(--font-urdu, 'Jameel Noori Nastaleeq', 'Alvi Nastaleeq', serif);
+          direction: rtl;
+          text-align: right;
+          unicode-bidi: embed;
+        }
       `}</style>
 
-      <div className="max-w-sm space-y-6">
+      {/* Page header — hidden on print */}
+      <div className="no-print max-w-sm space-y-6">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-xl font-semibold text-gray-900">Review card</h1>
           <button
             onClick={() => window.print()}
             disabled={!link}
-            className="no-print text-xs font-medium px-3 py-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed text-gray-600 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 disabled:hover:bg-gray-100 disabled:hover:text-gray-600"
+            className="text-xs font-medium px-3 py-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed text-gray-600 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 disabled:hover:bg-gray-100 disabled:hover:text-gray-600"
           >
             Print / Save PDF
           </button>
         </div>
-        <p className="no-print text-sm text-gray-500">
+        <p className="text-sm text-gray-500">
           Print this card and display it in your business. Customers scan the QR code to leave a Google review.
         </p>
       </div>
 
+      {/* Card */}
       <div className="mt-8 flex justify-center">
         {loadError ? (
           <p className="text-sm text-red-600">{loadError}</p>
@@ -105,18 +197,22 @@ export default function ReviewCardPage() {
             className="flex flex-col items-center gap-5 text-center max-w-xs w-full rounded-3xl shadow-md p-8 print:shadow-none print:rounded-none print:max-w-full"
             style={{ backgroundColor: "#F9F5EE" }}
           >
+            {/* Business name */}
             <h2 className="text-xl font-bold text-gray-900">{bizName || "…"}</h2>
 
             {link ? (
               <>
+                {/* Platform label */}
                 <p className="text-xs font-medium text-gray-400 tracking-wide uppercase -mb-2">
                   Review us on Google
                 </p>
 
+                {/* Card headline */}
                 <p className="text-2xl font-bold text-gray-800 leading-snug">
                   Tell us about your visit
                 </p>
 
+                {/* QR code — no overlay */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={qrSrc}
@@ -125,20 +221,25 @@ export default function ReviewCardPage() {
                   data-testid="review-qr-image"
                 />
 
-                <a
-                  href={link.public_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="no-print inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-5 py-2.5 rounded-full transition-colors"
-                  data-testid="scan-me-button"
+                {/* Non-interactive Scan Me pill — visible on screen AND in print */}
+                <div
+                  className="inline-flex items-center bg-blue-600 text-white text-sm font-semibold px-5 py-2.5 rounded-full select-none"
+                  data-testid="scan-me-pill"
                 >
                   Scan Me
-                </a>
+                </div>
 
+                {/* English subtitle */}
                 <p className="text-sm text-gray-500">
                   Scan the QR code to review us on Google
                 </p>
 
+                {/* Urdu line — RTL, next/font variable with system fallback */}
+                <p className="urdu text-sm text-gray-500" lang="ur" data-testid="urdu-line">
+                  اپنے فون کیمرے سے اسکین کریں
+                </p>
+
+                {/* Download QR — hidden on print */}
                 <button
                   onClick={() => {
                     const a = document.createElement("a");
@@ -180,6 +281,67 @@ export default function ReviewCardPage() {
           </div>
         )}
       </div>
+
+      {/* Slug editor — hidden on print */}
+      {link && (
+        <div className="no-print mt-6 max-w-xs mx-auto space-y-2" data-testid="slug-editor">
+          {!editingSlug ? (
+            <div className="flex items-center gap-2 text-xs text-gray-500">
+              <span className="truncate">
+                Review link:{" "}
+                <span className="font-mono text-gray-700" data-testid="slug-display">
+                  {link.public_url}
+                </span>
+              </span>
+              <button
+                onClick={startEditSlug}
+                className="shrink-0 text-blue-600 hover:text-blue-700 hover:underline"
+                data-testid="slug-edit-btn"
+              >
+                Edit
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center gap-1 text-xs text-gray-500">
+                <span className="shrink-0 font-mono">…/r/</span>
+                <input
+                  type="text"
+                  value={slugDraft}
+                  onChange={(e) => onSlugInput(e.target.value)}
+                  className="flex-1 border border-gray-300 rounded px-2 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  placeholder="your-slug"
+                  data-testid="slug-input"
+                  autoFocus
+                />
+              </div>
+              {(slugChecking || (slugAvail !== null && availLabel)) && (
+                <p className={`text-xs ${slugChecking ? "text-gray-400" : availColor}`} data-testid="slug-avail">
+                  {availLabel}
+                </p>
+              )}
+              {slugError && <p className="text-xs text-red-600">{slugError}</p>}
+              <div className="flex gap-2">
+                <button
+                  onClick={saveSlug}
+                  disabled={slugSaving || !slugDraft || slugAvail?.available === false}
+                  className="text-xs font-medium bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white px-3 py-1 rounded-lg transition-colors"
+                  data-testid="slug-save-btn"
+                >
+                  {slugSaving ? "Saving…" : "Save"}
+                </button>
+                <button
+                  onClick={cancelEditSlug}
+                  className="text-xs text-gray-500 hover:text-gray-700 px-2 py-1"
+                  data-testid="slug-cancel-btn"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </AppShell>
   );
 }
