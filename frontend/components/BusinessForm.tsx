@@ -43,7 +43,7 @@ const Req = () => (
 const Opt = () => (
   <span
     aria-hidden="true"
-    className="text-gray-400 font-normal text-xs ml-1 before:content-['(optional)']"
+    className="text-gray-600 font-normal text-xs ml-1 before:content-['(optional)']"
   />
 );
 
@@ -217,7 +217,7 @@ export default function BusinessForm({ initial = {}, onSubmit, submitLabel }: Pr
           />
         </div>
         {!googleReviewUrl && (
-          <p className="text-xs text-amber-600 mt-1.5">
+          <p className="text-xs text-amber-800 mt-1.5">
             ⚠ Google Review URL is required for the customer review card to work.
           </p>
         )}
@@ -393,7 +393,7 @@ export default function BusinessForm({ initial = {}, onSubmit, submitLabel }: Pr
           placeholder="Areas you serve, e.g. Madina Town, Peoples Colony"
           className={INPUT}
         />
-        <p className="text-xs text-gray-400 mt-1">
+        <p className="text-xs text-gray-600 mt-1">
           Neighbourhoods or districts your business covers.
         </p>
       </div>
@@ -426,7 +426,7 @@ export default function BusinessForm({ initial = {}, onSubmit, submitLabel }: Pr
           placeholder="Paste the Share link from Google Maps"
           className={INPUT}
         />
-        <p className="text-xs text-gray-400 mt-1">
+        <p className="text-xs text-gray-600 mt-1">
           Open Google Maps, tap Share, and paste the link here.
         </p>
       </div>
@@ -450,7 +450,7 @@ export default function BusinessForm({ initial = {}, onSubmit, submitLabel }: Pr
           <p className="text-xs text-red-600 mt-1">{reviewUrlError}</p>
         )}
         {!reviewUrlError && (
-          <p className="text-xs text-gray-400 mt-1">
+          <p className="text-xs text-gray-600 mt-1">
             Accepted: google.com, search.google.com, g.page, maps.app.goo.gl
           </p>
         )}
