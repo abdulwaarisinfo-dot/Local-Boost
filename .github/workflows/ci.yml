@@ -66,6 +66,17 @@ jobs:
   frontend-playwright:
     runs-on: ubuntu-latest
 
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval \"db.adminCommand('ping')\""
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - uses: actions/checkout@v4
 
@@ -73,13 +84,48 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Install dependencies
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        working-directory: ./backend
+        run: pip install -r requirements-dev.txt
+
+      - name: Start backend
+        working-directory: ./backend
+        env:
+          MONGODB_URI: mongodb://localhost:27017
+          DATABASE_NAME: localboost_playwright
+          JWT_SECRET: ci-playwright-secret-local-boost-xyz
+          APP_BASE_URL: http://localhost:3000
+          CORS_ORIGINS: http://localhost:3000
+        run: |
+          uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+          echo "BACKEND_PID=$!" >> $GITHUB_ENV
+
+      - name: Wait for backend health
+        run: |
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8000/health && echo "Backend ready." && exit 0
+            echo "Waiting for backend... attempt $i"
+            sleep 2
+          done
+          echo "Backend did not become healthy after 30 attempts." && exit 1
+
+      - name: Install frontend dependencies
         working-directory: ./frontend
         run: npm ci
 
       - name: Install Playwright browsers
         working-directory: ./frontend
         run: npx playwright install --with-deps chromium webkit
+
+      - name: Build frontend
+        working-directory: ./frontend
+        env:
+          BACKEND_URL: http://localhost:8000
+        run: npm run build
 
       - name: Run Playwright tests
         working-directory: ./frontend
