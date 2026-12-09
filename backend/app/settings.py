@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     openai_api_key: Optional[str] = None
     openai_model: str = "gpt-4o-mini"
     daily_draft_limit: int = 30
+    # Comma-separated emails that may access /admin/leads
+    admin_emails: str = ""
+    # Set to "1" to allow running the demo seed script
+    allow_demo_seed: str = "0"
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 
