@@ -189,6 +189,7 @@ async def add_review(
         author_name=data.author_name,
         rating=data.rating,
         text=data.text,
+        source=data.source,
     )
     await review.insert()
     return _to_review_response(review)
