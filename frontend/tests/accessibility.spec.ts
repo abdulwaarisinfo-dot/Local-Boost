@@ -135,11 +135,11 @@ test("public review page: no serious axe violations", async ({ page }) => {
         city: "Karachi",
         google_review_url: "https://search.google.com/local/writereview?placeid=abc",
         chips: [
-          { id: "c1", en: "Great service", ur: "بہترین سروس" },
-          { id: "c2", en: "Good food", ur: "اچھا کھانا" },
+          { id: "c1", en: "Great service" },
+          { id: "c2", en: "Good food" },
         ],
         sentence_starters: [
-          { en: "I really enjoyed", ur: "مجھے بہت اچھا لگا" },
+          { en: "I really enjoyed" },
         ],
       }),
     });
