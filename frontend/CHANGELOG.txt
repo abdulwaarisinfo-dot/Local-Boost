@@ -1,46 +1,95 @@
-print-fix-2 — 2026-12-10
-========================
+CHANGELOG — remove-urdu
+=======================
 
-Extends print-fix (same session) with five further requirements:
-1. Chrome prints the cream card background and blue Scan Me pill without
-   the "Background graphics" checkbox being ticked.
-2. Everything outside the card is white in print (no grey AppShell wrapper).
-3. @page margin 0 removes Chrome's date/URL header and footer; card padding
-   keeps content away from the paper edge.
-4. Card is ~70% of A4 page width, centered horizontally and vertically.
-5. Test: cream background and blue pill computed colors asserted in print.
+Feature: Remove all Urdu language support from the platform.
+Target base: origin/main @ 9b3935c with print-fix, print-fix2 and download-feature applied.
 
-Root causes and fixes
----------------------
+NOTE: The print-fix, print-fix2 and download-feature ZIPs are NOT yet on
+origin/main. Apply those ZIPs first, then apply this one.
 
-frontend/components/AppShell.tsx
-  · Outer wrapper div lacked print:bg-white → grey band showed in print.
-    Fix: add print:bg-white to <div className="min-h-screen bg-gray-50 …">
+Changes
+-------
 
-frontend/app/businesses/[id]/review-card/page.tsx
-  @page rule
-    · margin: 15mm → margin: 0  (removes Chrome's printed header/footer)
-  @media print CSS block
-    · Added: body { margin: 0; padding: 0; background: white; }
-    · Added: * { -webkit-print-color-adjust: exact !important;
-                 print-color-adjust: exact !important; }
-      Forces cream and blue to render without "Background graphics" checkbox.
-  Card wrapper
-    · Added print:min-h-screen print:items-center to flex container →
-      card is vertically centered on the A4 page.
-  Card div
-    · Replaced print:max-w-full with print:max-w-none print:w-[70%] →
-      card occupies 70 % of page width (~147 mm on A4), centered by flex.
+frontend/app/layout.tsx  (MODIFIED)
+  - Removed `Noto_Nastaliq_Urdu` import from "next/font/google".
+  - Removed `urduFont` font config object and `--font-urdu` CSS variable.
+  - Removed `urduFont.variable` from <html> className.
 
-frontend/tests/review-card-print.spec.ts  [UPDATED]
-  · "cream card background (#F9F5EE) is applied in print" (new)
-  · "blue Scan Me pill (bg-blue-600) is applied in print" (new)
+frontend/app/businesses/[id]/review-card/page.tsx  (MODIFIED)
+  - Removed `.urdu` CSS class block (font-family, direction, unicode-bidi).
+  - Removed Urdu line <p> element (اپنے فون کیمرے سے اسکین کریں).
+  - Card still renders with correct spacing — the gap between English subtitle
+    and the Download QR button is unchanged.
 
-Test results after fix
-----------------------
-Backend:    138 passed, 1 skipped  (baseline: 138 passed, 1 skipped — no change)
-Playwright: 492 passed, 3 failed   (previous fix total: 486 passed)
-  +6 new passes = 2 new color tests × 3 Chromium-based projects
-  3 failures = reviews-fullstack.spec.ts (requires live backend at :8000;
-               excluded from non-CI runs by design)
-PDF page count: 1 (confirmed by page.pdf() assertion and manual PDF check)
+frontend/app/page.tsx  (MODIFIED)
+  - Removed the "Printable card — English and Urdu" feature card from the
+    product-facts array.
+  - Removed the Urdu RTL line (براہ کرم اپنا تجربہ شیئر کریں) from the
+    landing page card preview component.
+
+frontend/app/r/[slug]/page.tsx  (MODIFIED — significant rewrite)
+  - Removed `ur` from Chip and SentenceStarter interfaces.
+  - Removed `type Lang`, `lang` state, language detection from browser prefs.
+  - Removed language toggle button ("اردو" / "English").
+  - Removed all `lang === "ur" ? ... : ...` conditional strings throughout.
+  - Removed RTL `dir` attribute from container div.
+  - Simplified WhatsApp handler to English-only message template.
+  - In-app banner simplified to English-only string.
+  - All UI strings are now English only.
+
+frontend/tests/review-card-page.spec.ts  (MODIFIED)
+  - Removed test "renders Urdu line with lang=ur attribute" (line 117–124).
+    Reason: the Urdu line no longer exists on the page.
+  - Updated file header comment to remove "Urdu line" from the list.
+
+frontend/tests/review-card-download.spec.ts  (MODIFIED)
+  - Removed test "Noto Nastaliq Urdu is declared for the Urdu line".
+    Reason: the font is gone; the [data-testid="urdu-line"] element no longer
+    exists. No weaker assertion could replace it.
+  - Updated file header comment.
+
+frontend/tests/review-page.spec.ts  (MODIFIED)
+  - Removed `ur` fields from MOCK_DATA chips and sentence_starters.
+  - Removed test "language toggle switches to Urdu with RTL".
+    Reason: the language toggle has been removed from the page.
+
+frontend/tests/accessibility.spec.ts  (MODIFIED)
+  - Removed `ur` fields from mock chips and sentence_starters in the
+    review-page axe test fixture.
+
+backend/app/chips.py  (MODIFIED)
+  - Removed `ur: str` from Chip TypedDict.
+  - Removed `ur: str` from SentenceStarter TypedDict.
+  - Removed all "ur" key-value pairs from every chip dict (all categories)
+    and from SENTENCE_STARTERS.
+  - Module docstring updated.
+
+backend/app/schemas/review_link.py  (MODIFIED)
+  - Removed `ur: str` from ChipItem Pydantic model.
+  - Removed `ur: str` from SentenceStarter Pydantic model.
+  - Safe: chips are served from the in-memory chips.py data, not from
+    MongoDB documents, so no crash risk from existing stored documents.
+
+backend/tests/test_review_links.py  (MODIFIED)
+  - Updated public endpoint assertion: now checks {"id", "en"} <= chips[0].keys()
+    (was {"id", "en", "ur"}).
+  - Updated sentence_starters assertion: now checks {"en"} <= starters[0].keys()
+    (was {"en", "ur"}).
+
+README.md  (MODIFIED)
+  - Removed "Language toggle: English ↔ اردو (Urdu, with dir="rtl")" bullet.
+
+frontend/CHANGELOG.txt  (MODIFIED)
+  - Removed "Urdu font" text from tailwind.config.ts description line.
+
+Cleanliness check
+-----------------
+  grep -rI '[U+0600-U+06FF]' (Arabic script): 0 hits outside node_modules/git history
+  grep -ri 'urdu|nastaliq|noto_nastaliq': 0 hits outside node_modules/git history
+
+Test results (verified)
+-----------------------
+  Playwright: 503 passed, 3 failed (reviews-fullstack — requires live backend)
+              Previous: 513 passed, 3 failed
+              Difference: -10 tests (3 × Urdu line + 3 × Noto font + 4 × lang toggle)
+  Backend:    138 passed, 1 skipped (unchanged)
