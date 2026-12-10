@@ -1,43 +1,46 @@
-print-fix — 2026-12-10
-======================
+print-fix-2 — 2026-12-10
+========================
 
-Bug: /businesses/[id]/review-card printed to 2 pages in Chrome (A4, Microsoft
-     Print to PDF). Page 1 showed the app header and breadcrumb; the QR code
-     landed on page 2.
+Extends print-fix (same session) with five further requirements:
+1. Chrome prints the cream card background and blue Scan Me pill without
+   the "Background graphics" checkbox being ticked.
+2. Everything outside the card is white in print (no grey AppShell wrapper).
+3. @page margin 0 removes Chrome's date/URL header and footer; card padding
+   keeps content away from the paper edge.
+4. Card is ~70% of A4 page width, centered horizontally and vertically.
+5. Test: cream background and blue pill computed colors asserted in print.
 
-Root causes
------------
-1. AppShell header (<header>) had no print:hidden — printed at top of page 1.
-2. AppShell breadcrumb (<div> containing <nav aria-label="Breadcrumb">) had no
-   print:hidden — also printed at top of page 1.
-3. review-card/page.tsx: @page { size: A5 } — A5 (148×210 mm) instead of A4
-   (210×297 mm), causing Chrome to overflow to a second page.
-4. Card wrapper had mt-8 with no print override, adding extra space in print.
-5. Card div had no break-inside-avoid, allowing Chrome to split it across pages.
+Root causes and fixes
+---------------------
 
-Files changed
--------------
 frontend/components/AppShell.tsx
-  · <header> — added print:hidden
-  · Breadcrumb <div> — added print:hidden
-  · <main> — added print:p-0 print:max-w-none print:mx-0
-  (applies to ALL routes; no route-specific changes needed)
+  · Outer wrapper div lacked print:bg-white → grey band showed in print.
+    Fix: add print:bg-white to <div className="min-h-screen bg-gray-50 …">
 
 frontend/app/businesses/[id]/review-card/page.tsx
-  · @page { size: A5; margin: 12mm } → @page { size: A4 portrait; margin: 15mm }
-  · Card wrapper div — added print:mt-0
-  · Card div — added print:break-inside-avoid
+  @page rule
+    · margin: 15mm → margin: 0  (removes Chrome's printed header/footer)
+  @media print CSS block
+    · Added: body { margin: 0; padding: 0; background: white; }
+    · Added: * { -webkit-print-color-adjust: exact !important;
+                 print-color-adjust: exact !important; }
+      Forces cream and blue to render without "Background graphics" checkbox.
+  Card wrapper
+    · Added print:min-h-screen print:items-center to flex container →
+      card is vertically centered on the A4 page.
+  Card div
+    · Replaced print:max-w-full with print:max-w-none print:w-[70%] →
+      card occupies 70 % of page width (~147 mm on A4), centered by flex.
 
-frontend/tests/review-card-print.spec.ts  [NEW]
-  · "header is hidden in print"
-  · "breadcrumb is hidden in print"
-  · "Print / Save PDF button is hidden in print"
-  · "generates exactly 1 A4 page as PDF" (Chromium only, asserts /Count 1)
+frontend/tests/review-card-print.spec.ts  [UPDATED]
+  · "cream card background (#F9F5EE) is applied in print" (new)
+  · "blue Scan Me pill (bg-blue-600) is applied in print" (new)
 
 Test results after fix
 ----------------------
 Backend:    138 passed, 1 skipped  (baseline: 138 passed, 1 skipped — no change)
-Playwright: 486 passed, 3 failed   (baseline: 474 passed, 3 failed)
-  +12 new passes = 4 new print tests × 3 Chromium-based projects
+Playwright: 492 passed, 3 failed   (previous fix total: 486 passed)
+  +6 new passes = 2 new color tests × 3 Chromium-based projects
   3 failures = reviews-fullstack.spec.ts (requires live backend at :8000;
                excluded from non-CI runs by design)
+PDF page count: 1 (confirmed by page.pdf() assertion and manual PDF check)
