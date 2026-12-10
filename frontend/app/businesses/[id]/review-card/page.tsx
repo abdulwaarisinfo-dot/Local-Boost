@@ -35,6 +35,8 @@ export default function ReviewCardPage() {
   const [slugSaving, setSlugSaving] = useState(false);
   const [slugError, setSlugError] = useState("");
   const checkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [downloading, setDownloading] = useState<"png" | "pdf" | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -126,6 +128,47 @@ export default function ReviewCardPage() {
     }
   }
 
+  async function downloadPng() {
+    if (!cardRef.current || !link) return;
+    setDownloading("png");
+    try {
+      const { toPng } = await import("html-to-image");
+      const dataUrl = await toPng(cardRef.current, { pixelRatio: 3, cacheBust: true });
+      const a = document.createElement("a");
+      a.download = `${link.slug}-review-card.png`;
+      a.href = dataUrl;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    } catch (err) {
+      console.error("PNG download failed", err);
+    } finally {
+      setDownloading(null);
+    }
+  }
+
+  async function downloadPdf() {
+    if (!cardRef.current || !link) return;
+    setDownloading("pdf");
+    try {
+      const { toCanvas } = await import("html-to-image");
+      const { default: jsPDF } = await import("jspdf");
+      const PIXEL_RATIO = 3;
+      const canvas = await toCanvas(cardRef.current, { pixelRatio: PIXEL_RATIO });
+      const imgData = canvas.toDataURL("image/png");
+      const MM_PER_PX = 25.4 / 96;
+      const widthMm = (canvas.width / PIXEL_RATIO) * MM_PER_PX;
+      const heightMm = (canvas.height / PIXEL_RATIO) * MM_PER_PX;
+      const pdf = new jsPDF({ unit: "mm", format: [widthMm, heightMm] });
+      pdf.addImage(imgData, "PNG", 0, 0, widthMm, heightMm);
+      pdf.save(`${link.slug}-review-card.pdf`);
+    } catch (err) {
+      console.error("PDF download failed", err);
+    } finally {
+      setDownloading(null);
+    }
+  }
+
   if (authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -159,29 +202,40 @@ export default function ReviewCardPage() {
     >
       <style>{`
         @media print {
-          @page { size: A5; margin: 12mm; }
-          body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          @page { size: A4 portrait; margin: 0; }
+          body { margin: 0; padding: 0; background: white; }
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
           .no-print { display: none !important; }
-        }
-        .urdu {
-          font-family: var(--font-urdu, 'Jameel Noori Nastaleeq', 'Alvi Nastaleeq', serif);
-          direction: rtl;
-          text-align: right;
-          unicode-bidi: embed;
         }
       `}</style>
 
       {/* Page header — hidden on print */}
       <div className="no-print max-w-sm space-y-6">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
           <h1 className="text-xl font-semibold text-gray-900">Review card</h1>
-          <button
-            onClick={() => window.print()}
-            disabled={!link}
-            className="text-xs font-medium px-3 py-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed text-gray-600 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 disabled:hover:bg-gray-100 disabled:hover:text-gray-600"
-          >
-            Print / Save PDF
-          </button>
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            <button
+              onClick={downloadPng}
+              disabled={!link || !!downloading}
+              className="text-xs font-medium px-3 py-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed text-gray-600 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 disabled:hover:bg-gray-100 disabled:hover:text-gray-600"
+            >
+              {downloading === "png" ? "Saving…" : "Download PNG"}
+            </button>
+            <button
+              onClick={downloadPdf}
+              disabled={!link || !!downloading}
+              className="text-xs font-medium px-3 py-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed text-gray-600 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 disabled:hover:bg-gray-100 disabled:hover:text-gray-600"
+            >
+              {downloading === "pdf" ? "Saving…" : "Download PDF"}
+            </button>
+            <button
+              onClick={() => window.print()}
+              disabled={!link}
+              className="text-xs font-medium px-3 py-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed text-gray-600 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 disabled:hover:bg-gray-100 disabled:hover:text-gray-600"
+            >
+              Print / Save PDF
+            </button>
+          </div>
         </div>
         <p className="text-sm text-gray-500">
           Print this card and display it in your business. Customers scan the QR code to leave a Google review.
@@ -189,12 +243,14 @@ export default function ReviewCardPage() {
       </div>
 
       {/* Card */}
-      <div className="mt-8 flex justify-center">
+      <div className="mt-8 flex justify-center print:mt-0 print:min-h-screen print:items-center">
         {loadError ? (
           <p className="text-sm text-red-600">{loadError}</p>
         ) : (
           <div
-            className="flex flex-col items-center gap-5 text-center max-w-xs w-full rounded-3xl shadow-md p-8 print:shadow-none print:rounded-none print:max-w-full"
+            ref={cardRef}
+            data-testid="review-card"
+            className="flex flex-col items-center gap-5 text-center max-w-xs w-full rounded-3xl shadow-md p-8 print:shadow-none print:rounded-none print:max-w-none print:w-[70%] print:break-inside-avoid"
             style={{ backgroundColor: "#F9F5EE" }}
           >
             {/* Business name */}
@@ -232,11 +288,6 @@ export default function ReviewCardPage() {
                 {/* English subtitle */}
                 <p className="text-sm text-gray-500">
                   Scan the QR code to review us on Google
-                </p>
-
-                {/* Urdu line — RTL, next/font variable with system fallback */}
-                <p className="urdu text-sm text-gray-500" lang="ur" data-testid="urdu-line">
-                  اپنے فون کیمرے سے اسکین کریں
                 </p>
 
                 {/* Download QR — hidden on print */}
