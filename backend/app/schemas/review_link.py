@@ -29,12 +29,10 @@ class SlugAvailability(BaseModel):
 class ChipItem(BaseModel):
     id: str
     en: str
-    ur: str
 
 
 class SentenceStarter(BaseModel):
     en: str
-    ur: str
 
 
 class PublicReviewLinkResponse(BaseModel):
