@@ -1,115 +1,74 @@
-CHANGELOG — Local Boost Launch Preparation
-==========================================
-Base: origin/main @ 1d67846
-Stages: 1 (m26-integrate accepted), 2 (leads + landing), 3 (legal + SEO + a11y)
+repair-upload.zip — missing & changed files from final-launch-prep.zip v3
+Generated: 2026-12-10
+Compared: origin/main @ 9b3935c vs MANIFEST.txt (base 1d67846 + Stages 1–3)
 
-git diff --name-status origin/main (19 M files, all others are new untracked files):
-  M  .env.example
-  M  .github/workflows/ci.yml
-  M  backend/app/database.py
-  M  backend/app/main.py
-  M  backend/app/routers/reviews.py
-  M  backend/app/schemas/review.py
-  M  backend/app/settings.py
-  M  backend/tests/test_reviews.py
-  M  frontend/app/dashboard/page.tsx
-  M  frontend/app/layout.tsx
-  M  frontend/app/login/page.tsx
-  M  frontend/app/page.tsx
-  M  frontend/app/r/[slug]/page.tsx
-  M  frontend/app/register/page.tsx
-  M  frontend/components/BusinessForm.tsx
-  M  frontend/components/TagInput.tsx
-  M  frontend/package-lock.json
-  M  frontend/package.json
-  M  frontend/tailwind.config.ts
+Verification summary (pre-upload)
+───────────────────────────────────
+  Fresh origin/main @ 9b3935c exported via git archive
+  Repair ZIP applied; all 48 application files compared by sha256
+  Result: 48/48 matched — zero missing, zero hash differences
+  Build routes: /, /onboarding, /privacy, /terms, /demo, /admin/leads — all present
+  Backend suite:  138 passed, 1 skipped (matches last full run exactly)
+  Playwright:     474 passed, 3 failed (reviews-fullstack — backend at :8000 not
+                  running; excluded per standing rules), 3 did not run (same file)
+                  480 total tests in 11 files, 4 projects
+                  vs previous 453: +21 from narrow-320 project added in ZIP config
 
-STAGE 1 — Core product features (m26-integrate)
--------------------------------------------------
-MODIFIED (existed in origin/main)
-  backend/app/database.py               — Added Review model to Beanie init
-  backend/app/main.py                   — Added reviews router
-  backend/app/routers/reviews.py        — CRUD endpoints for reviews + star rating
-  backend/app/schemas/review.py         — Pydantic schemas incl. star rating validation
-  backend/app/settings.py               — Added OPENAI_API_KEY setting
-  backend/tests/test_reviews.py         — 42 review tests
-  frontend/app/dashboard/page.tsx       — Dashboard UI + onboarding checklist
-  frontend/app/layout.tsx               — Root layout with font variables
-  frontend/app/r/[slug]/page.tsx        — Public review page (chips, sentence starters)
-  frontend/components/BusinessForm.tsx  — Business create/edit form
-  frontend/components/TagInput.tsx      — Tag input for services field
-  frontend/tailwind.config.ts           — Brand colours, Urdu font
-  frontend/package.json                 — Added @axe-core/playwright devDep
-  frontend/package-lock.json            — Updated lockfile
+The 2 files omitted from the 48-file application count:
+  CHANGELOG.txt  (ZIP-only: not committed to the repository)
+  DELETE_FILES.txt  (ZIP-only: not committed to the repository)
+  MANIFEST.txt lists 50 total = 48 application + 2 ZIP-only
 
-ADDED (not in origin/main)
-  frontend/app/onboarding/page.tsx      — 4-step onboarding flow
-  frontend/components/OnboardingChecklist.tsx — Onboarding progress component
-  frontend/lib/constants.ts             — Brand constants, category keys, chips, starters
-  frontend/lib/onboardingProgress.ts    — Progress calculation helper
-  frontend/tests/onboarding.spec.ts     — 36 onboarding Playwright tests
-  .env.example                          — Added OPENAI_* vars (also M: modified in place)
+Files in this ZIP (20 total)
+─────────────────────────────
+13 MISSING from origin/main (never committed after upload):
+  frontend/app/admin/layout.tsx
+  frontend/app/businesses/layout.tsx
+  frontend/app/dashboard/layout.tsx
+  frontend/app/demo/page.tsx
+  frontend/app/login/layout.tsx
+  frontend/app/onboarding/layout.tsx
+  frontend/app/onboarding/page.tsx
+  frontend/app/privacy/page.tsx
+  frontend/app/r/layout.tsx
+  frontend/app/register/layout.tsx
+  frontend/app/robots.ts
+  frontend/app/sitemap.ts
+  frontend/app/terms/page.tsx
 
-STAGE 2 — Lead capture + landing page
----------------------------------------
-ADDED (not in origin/main)
-  backend/app/limiter.py                — Shared slowapi Limiter singleton
-  backend/app/models/lead.py            — Lead Beanie document
-  backend/app/routers/leads.py          — POST /public/leads, GET/PATCH /admin/leads/*
-  backend/app/schemas/lead.py           — LeadIn (honeypot, validation), LeadOut
-  backend/scripts/__init__.py           — Makes scripts/ a package
-  backend/scripts/seed_demo.py          — Demo data seeder (ALLOW_DEMO_SEED=1 guard)
-  backend/tests/test_leads.py           — 14 lead tests (validation, honeypot, rate limit, admin)
-  frontend/app/admin/layout.tsx         — noindex metadata for /admin/*
-  frontend/app/admin/leads/page.tsx     — Admin leads table (mark contacted, 401/403 guard)
-  frontend/app/businesses/layout.tsx    — noindex metadata for /businesses/*
-  frontend/app/dashboard/layout.tsx     — noindex metadata for /dashboard
-  frontend/app/demo/page.tsx            — Demo page (noindex, demo banner, static sample data)
-  frontend/app/login/layout.tsx         — noindex metadata for /login
-  frontend/app/onboarding/layout.tsx    — noindex metadata for /onboarding
-  frontend/app/r/layout.tsx             — noindex metadata for /r/*
-  frontend/app/register/layout.tsx      — noindex metadata for /register
-  frontend/app/robots.ts                — Next.js robots.txt route
-  frontend/app/sitemap.ts               — Next.js sitemap.xml route (/, /privacy, /terms only)
-  frontend/components/LeadForm.tsx      — Lead capture form with honeypot, rate-limit messaging
-  frontend/tests/landing.spec.ts        — 26 landing page Playwright tests (incl. env-var guards)
+7 WRONG CONTENT on origin/main (overwrite with correct version):
+  frontend/app/page.tsx
+    origin/main: 539B, old 21-line redirect (pre-ZIP)
+    repair: 18384B, full landing page
+    post-base commits: none — wrong file uploaded via "Add files via upload"
+  frontend/app/dashboard/page.tsx
+    origin/main: 4572B  repair: 7726B
+    post-base commits: none
+  frontend/app/layout.tsx
+    origin/main: 808B   repair: 1047B
+    post-base commits: none
+  frontend/app/login/page.tsx
+    origin/main: 2767B  repair: 2849B
+    post-base commits: none
+  frontend/app/register/page.tsx
+    origin/main: 2918B  repair: 3062B
+    post-base commits: none
+  frontend/app/r/[slug]/page.tsx
+    origin/main: 11054B  repair: 11054B (same size, 3 color-class differences)
+    Differences (origin/main → repair):
+      text-gray-400 → text-gray-600  (loading text)
+      bg-green-500 hover:bg-green-600 → bg-green-700 hover:bg-green-800 (CTA button)
+      text-gray-400 hover:text-gray-600 → text-gray-600 hover:text-gray-800 (secondary)
+    These changes were uploaded via anonymous "Add files via upload" — no named commit
+    claims them. MANIFEST version (repair) is authoritative. If you prefer the darker
+    greens, re-apply after upload.
+  frontend/package.json
+    origin/main: 808B (trailing newline)   repair: 807B (no trailing newline)
+    commit cbd5e27 added postbuild + @axe-core/playwright — BOTH are present in
+    the repair version. The only difference is the trailing newline. No work lost.
 
-MODIFIED (existed in origin/main)
-  .env.example                          — Added ADMIN_EMAILS, ALLOW_DEMO_SEED, NEXT_PUBLIC_* vars
-  backend/app/database.py               — Added Lead model to Beanie init
-  backend/app/main.py                   — Added leads router, used shared limiter
-  backend/app/settings.py               — Added admin_emails, allow_demo_seed settings
-  frontend/app/page.tsx                 — Replaced client redirect with full landing page
-  frontend/app/r/[slug]/page.tsx        — Colour contrast fixes (green-700, gray-600)
-
-STAGE 3 — Legal pages + SEO + accessibility
---------------------------------------------
-ADDED (not in origin/main)
-  frontend/app/privacy/page.tsx         — Privacy policy (draft banner, 8 sections)
-  frontend/app/terms/page.tsx           — Terms of service (draft banner, 10 sections)
-  frontend/tests/accessibility.spec.ts  — 15 axe accessibility tests (all pages)
-
-MODIFIED (existed in origin/main)
-  .github/workflows/ci.yml              — frontend-playwright: MongoDB service + backend startup
-                                          + health-check with exit 1 on failure
-  frontend/app/login/page.tsx           — Added id/htmlFor to inputs; always-underline link
-  frontend/app/register/page.tsx        — Added id/htmlFor to inputs; colour + link contrast
-  frontend/components/BusinessForm.tsx  — Contrast fixes (amber-800, gray-600 hints)
-  frontend/components/TagInput.tsx      — Contrast fix (gray-600 services counter)
-  frontend/app/page.tsx                 — Colour contrast fixes; WhatsApp footer guard;
-                                          editable-slug wording corrected (serves, not redirects)
-  frontend/app/privacy/page.tsx         — Fallback deletion contact: links to /#lead-form
-  frontend/app/terms/page.tsx           — Fallback deletion contact: links to /#lead-form
-
-STAGE 3 (v3) — Favicon + deployment fix
------------------------------------------
-ADDED (not in origin/main)
-  frontend/public/favicon.ico             — Simple 32×32 blue icon; resolves Lighthouse
-                                            Best Practices 96→100 on all pages
-
-MODIFIED (existed in origin/main)
-  frontend/package.json                   — postbuild script now also copies public/ into
-                                            .next/standalone/public/ so standalone server
-                                            serves favicon.ico and future public assets
-
-NO FILES DELETED
+After applying this repair
+──────────────────────────
+  Build routes:  /, /onboarding, /privacy, /terms, /demo, /admin/leads — all present
+  Standalone:    .next/standalone/public/favicon.ico ✓
+                 .next/standalone/.next/static/ ✓  (postbuild copies both)
