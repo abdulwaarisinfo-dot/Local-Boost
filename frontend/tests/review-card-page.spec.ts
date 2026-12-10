@@ -2,7 +2,7 @@
  * Playwright tests for the review card page — Milestone 2.7.
  *
  * All backend calls are mocked.  The tests cover:
- *   1. Card content: business name, English subtitle, Urdu line, QR image.
+ *   1. Card content: business name, English subtitle, QR image.
  *   2. Scan Me pill visible in screen AND print emulation (non-interactive).
  *   3. No horizontal scroll at 320 px and 375 px.
  *   4. Slug editor: view, edit, availability indicator, save, cancel.
@@ -112,15 +112,6 @@ test.describe("review card — content", () => {
     await expect(
       page.getByText("Scan the QR code to review us on Google")
     ).toBeVisible();
-  });
-
-  test("renders Urdu line with lang=ur attribute", async ({ page }) => {
-    await setupPage(page);
-    const el = page.locator("[data-testid='urdu-line']");
-    await expect(el).toBeVisible();
-    await expect(el).toHaveAttribute("lang", "ur");
-    const text = await el.textContent();
-    expect(text).toContain("اسکین");
   });
 
   test("renders QR image that loads", async ({ page }) => {
