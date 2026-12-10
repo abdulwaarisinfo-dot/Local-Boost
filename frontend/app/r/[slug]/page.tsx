@@ -7,12 +7,10 @@ import { apiFetch } from "@/lib/api";
 interface Chip {
   id: string;
   en: string;
-  ur: string;
 }
 
 interface SentenceStarter {
   en: string;
-  ur: string;
 }
 
 interface ReviewData {
@@ -22,8 +20,6 @@ interface ReviewData {
   chips: Chip[];
   sentence_starters: SentenceStarter[];
 }
-
-type Lang = "en" | "ur";
 
 function isInAppBrowser(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -59,7 +55,6 @@ export default function ReviewPage() {
   const { slug } = useParams<{ slug: string }>();
   const [data, setData] = useState<ReviewData | null>(null);
   const [notFound, setNotFound] = useState(false);
-  const [lang, setLang] = useState<Lang>("en");
   const [selectedChips, setSelectedChips] = useState<Set<string>>(new Set());
   const [text, setText] = useState("");
   const [inApp, setInApp] = useState(false);
@@ -77,9 +72,6 @@ export default function ReviewPage() {
       .then((d: ReviewData | null) => {
         if (!d) return;
         setData(d);
-        // detect preferred language from browser
-        const pref = navigator.language?.toLowerCase() ?? "";
-        if (pref.startsWith("ur")) setLang("ur");
         fireEvent(slug, "open");
       })
       .catch(() => setNotFound(true));
@@ -94,15 +86,14 @@ export default function ReviewPage() {
   }
 
   function applyStarter(starter: SentenceStarter) {
-    const phrase = lang === "ur" ? starter.ur : starter.en;
-    setText((prev) => (prev ? prev + " " + phrase : phrase));
+    setText((prev) => (prev ? prev + " " + starter.en : starter.en));
   }
 
   function buildReviewText(): string {
     if (!data) return "";
     const chipLabels = data.chips
       .filter((c) => selectedChips.has(c.id))
-      .map((c) => (lang === "ur" ? c.ur : c.en))
+      .map((c) => c.en)
       .join(", ");
     return [chipLabels, text].filter(Boolean).join(". ").trim();
   }
@@ -135,16 +126,11 @@ export default function ReviewPage() {
     if (!data) return;
     fireEvent(slug, "whatsapp");
     const review = buildReviewText();
-    const text = encodeURIComponent(
-      (lang === "ur"
-        ? `${data.business_name} کے بارے میں میری رائے:\n\n${review}\n\n${data.google_review_url}`
-        : `My review of ${data.business_name}:\n\n${review}\n\nLeave your review: ${data.google_review_url}`)
+    const msg = encodeURIComponent(
+      `My review of ${data.business_name}:\n\n${review}\n\nLeave your review: ${data.google_review_url}`
     );
-    window.open(`https://wa.me/?text=${text}`, "_blank");
+    window.open(`https://wa.me/?text=${msg}`, "_blank");
   }
-
-  const isRtl = lang === "ur";
-  const dir = isRtl ? "rtl" : "ltr";
 
   if (notFound) {
     return (
@@ -163,14 +149,12 @@ export default function ReviewPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50" dir={dir}>
+    <div className="min-h-screen bg-gray-50">
       {/* In-app browser banner */}
       {inApp && !inAppDismissed && (
         <div className="bg-amber-50 border-b border-amber-200 px-4 py-3 flex items-start gap-3">
           <span className="text-amber-700 text-sm flex-1">
-            {lang === "ur"
-              ? "بہتر تجربے کے لیے یہ لنک اپنے ڈیفالٹ براؤزر میں کھولیں۔"
-              : "For the best experience, open this link in your default browser."}
+            For the best experience, open this link in your default browser.
           </span>
           <button
             onClick={() => setInAppDismissed(true)}
@@ -183,25 +167,15 @@ export default function ReviewPage() {
       )}
 
       <div className="max-w-lg mx-auto px-4 py-8 space-y-6">
-        {/* Header + language toggle */}
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">{data.business_name}</h1>
-            <p className="text-sm text-gray-500">{data.city}</p>
-          </div>
-          <button
-            onClick={() => setLang((l) => (l === "en" ? "ur" : "en"))}
-            className="shrink-0 text-xs font-medium border border-gray-300 rounded-full px-3 py-1.5 text-gray-600 hover:bg-gray-100 transition-colors"
-          >
-            {lang === "en" ? "اردو" : "English"}
-          </button>
+        {/* Header */}
+        <div>
+          <h1 className="text-xl font-bold text-gray-900">{data.business_name}</h1>
+          <p className="text-sm text-gray-500">{data.city}</p>
         </div>
 
         {/* Prompt */}
         <p className="text-gray-700 text-sm">
-          {lang === "ur"
-            ? "آپ کا تجربہ کیسا رہا؟ نیچے موضوع منتخب کریں:"
-            : "How was your experience? Choose what to mention:"}
+          How was your experience? Choose what to mention:
         </p>
 
         {/* Chips */}
@@ -218,7 +192,7 @@ export default function ReviewPage() {
                     : "bg-white text-gray-700 border-gray-300 hover:border-blue-400"
                 }`}
               >
-                {lang === "ur" ? chip.ur : chip.en}
+                {chip.en}
               </button>
             );
           })}
@@ -227,7 +201,7 @@ export default function ReviewPage() {
         {/* Sentence starters */}
         <div>
           <p className="text-xs font-medium text-gray-500 mb-2 uppercase tracking-wide">
-            {lang === "ur" ? "جملہ شروع کریں" : "Sentence starters"}
+            Sentence starters
           </p>
           <div className="flex flex-wrap gap-2">
             {data.sentence_starters.map((s, i) => (
@@ -236,7 +210,7 @@ export default function ReviewPage() {
                 onClick={() => applyStarter(s)}
                 className="text-xs px-3 py-1.5 rounded-full border border-dashed border-gray-400 text-gray-600 hover:border-blue-400 hover:text-blue-700 transition-colors"
               >
-                {lang === "ur" ? s.ur : s.en}
+                {s.en}
               </button>
             ))}
           </div>
@@ -246,12 +220,7 @@ export default function ReviewPage() {
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
-          dir={dir}
-          placeholder={
-            lang === "ur"
-              ? "اپنی رائے یہاں لکھیں (اختیاری)…"
-              : "Write your thoughts here (optional)…"
-          }
+          placeholder="Write your thoughts here (optional)…"
           rows={4}
           className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm text-gray-800 resize-none focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent"
         />
@@ -259,9 +228,7 @@ export default function ReviewPage() {
         {/* Copy hint after first copy */}
         {copied && (
           <p className="text-xs text-green-700 bg-green-50 rounded-lg px-3 py-2">
-            {lang === "ur"
-              ? "کاپی ہو گیا! گوگل پر پیسٹ کریں ✓"
-              : "Copied! Paste it into the Google review box ✓"}
+            Copied! Paste it into the Google review box ✓
           </p>
         )}
 
@@ -270,7 +237,7 @@ export default function ReviewPage() {
           onClick={handleCopyAndContinue}
           className="w-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-semibold text-base py-4 rounded-xl transition-all"
         >
-          {lang === "ur" ? "کاپی کریں اور گوگل کھولیں" : "Copy & open Google"}
+          Copy &amp; open Google
         </button>
 
         {/* WhatsApp share */}
@@ -282,7 +249,7 @@ export default function ReviewPage() {
             <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" />
             <path d="M12 0C5.373 0 0 5.373 0 12c0 2.136.564 4.133 1.534 5.87L0 24l6.336-1.512A11.934 11.934 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818a9.792 9.792 0 01-5.044-1.396l-.363-.214-3.76.897.933-3.654-.237-.375A9.782 9.782 0 012.182 12C2.182 6.584 6.584 2.182 12 2.182S21.818 6.584 21.818 12 17.416 21.818 12 21.818z" />
           </svg>
-          {lang === "ur" ? "واٹس ایپ پر شیئر کریں" : "Share via WhatsApp"}
+          Share via WhatsApp
         </button>
 
         {/* Skip */}
@@ -290,7 +257,7 @@ export default function ReviewPage() {
           onClick={handleSkip}
           className="w-full text-sm text-gray-600 hover:text-gray-800 py-2 transition-colors"
         >
-          {lang === "ur" ? "چھوڑیں — صرف گوگل کھولیں" : "Skip — just open Google"}
+          Skip — just open Google
         </button>
       </div>
     </div>
