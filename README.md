@@ -248,7 +248,6 @@ The public `/r/{slug}` page is now a guided review helper. Every customer reache
 - **Copy & open Google** — copies the draft text to clipboard and opens the Google review page in a new tab, iOS-safe (tab opens synchronously before any async call)
 - **Skip** — goes straight to Google without copying
 - **WhatsApp share** — shares the draft + link via `wa.me`
-- Language toggle: English ↔ اردو (Urdu, with `dir="rtl"`)
 - Detects in-app browsers (Instagram, Facebook, WhatsApp) and shows a banner suggesting the system browser
 
 **Analytics** (no personal data stored):
