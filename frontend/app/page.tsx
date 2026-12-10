@@ -41,11 +41,6 @@ const FEATURES = [
     desc: "A short, shareable link your customers tap to reach your Google review page, plus a printable QR code.",
   },
   {
-    icon: "🖨️",
-    title: "Printable card — English and Urdu",
-    desc: "Download a ready-to-print card with both an English nudge line and an Urdu translation.",
-  },
-  {
     icon: "✏️",
     title: "Editable short link",
     desc: "Change your link slug any time from the dashboard — existing printed cards still work, the old URL still serves your review page.",
@@ -450,15 +445,6 @@ function ReviewCardPreview() {
           </span>
         </div>
 
-        {/* Urdu line */}
-        <div
-          className="text-center text-xs text-gray-400 font-urdu"
-          dir="rtl"
-          lang="ur"
-          style={{ fontFamily: "var(--font-urdu, serif)" }}
-        >
-          براہ کرم اپنا تجربہ شیئر کریں
-        </div>
       </div>
 
       {/* Floating badge */}
