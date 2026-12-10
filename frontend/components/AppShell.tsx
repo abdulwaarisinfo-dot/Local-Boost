@@ -26,7 +26,7 @@ export default function AppShell({ children, user, breadcrumbs = [] }: Props) {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
+      <header className="bg-white border-b border-gray-200 sticky top-0 z-10 print:hidden">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <Link
             href="/dashboard"
@@ -51,7 +51,7 @@ export default function AppShell({ children, user, breadcrumbs = [] }: Props) {
       </header>
 
       {breadcrumbs.length > 0 && (
-        <div className="bg-white border-b border-gray-100">
+        <div className="bg-white border-b border-gray-100 print:hidden">
           <nav
             aria-label="Breadcrumb"
             className="max-w-5xl mx-auto px-4 sm:px-6 h-9 flex items-center gap-1.5 text-xs overflow-x-auto"
@@ -72,7 +72,7 @@ export default function AppShell({ children, user, breadcrumbs = [] }: Props) {
         </div>
       )}
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8">{children}</main>
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 print:p-0 print:max-w-none print:mx-0">{children}</main>
     </div>
   );
 }
