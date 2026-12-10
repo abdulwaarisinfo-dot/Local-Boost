@@ -159,7 +159,7 @@ export default function ReviewCardPage() {
     >
       <style>{`
         @media print {
-          @page { size: A5; margin: 12mm; }
+          @page { size: A4 portrait; margin: 15mm; }
           body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           .no-print { display: none !important; }
         }
@@ -189,12 +189,12 @@ export default function ReviewCardPage() {
       </div>
 
       {/* Card */}
-      <div className="mt-8 flex justify-center">
+      <div className="mt-8 flex justify-center print:mt-0">
         {loadError ? (
           <p className="text-sm text-red-600">{loadError}</p>
         ) : (
           <div
-            className="flex flex-col items-center gap-5 text-center max-w-xs w-full rounded-3xl shadow-md p-8 print:shadow-none print:rounded-none print:max-w-full"
+            className="flex flex-col items-center gap-5 text-center max-w-xs w-full rounded-3xl shadow-md p-8 print:shadow-none print:rounded-none print:max-w-full print:break-inside-avoid"
             style={{ backgroundColor: "#F9F5EE" }}
           >
             {/* Business name */}
