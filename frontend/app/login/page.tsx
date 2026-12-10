@@ -40,8 +40,9 @@ export default function LoginPage() {
         <h1 className="text-2xl font-semibold text-gray-800 mb-6">Sign in</h1>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
             <input
+              id="email"
               type="email"
               required
               value={email}
@@ -50,8 +51,9 @@ export default function LoginPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
+            <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">Password</label>
             <input
+              id="password"
               type="password"
               required
               value={password}
@@ -70,7 +72,7 @@ export default function LoginPage() {
         </form>
         <p className="mt-4 text-sm text-gray-500 text-center">
           No account?{" "}
-          <Link href="/register" className="text-blue-600 hover:underline">
+          <Link href="/register" className="text-blue-600 underline">
             Create one
           </Link>
         </p>
