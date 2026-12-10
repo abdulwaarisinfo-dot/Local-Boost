@@ -1,74 +1,43 @@
-repair-upload.zip — missing & changed files from final-launch-prep.zip v3
-Generated: 2026-12-10
-Compared: origin/main @ 9b3935c vs MANIFEST.txt (base 1d67846 + Stages 1–3)
+print-fix — 2026-12-10
+======================
 
-Verification summary (pre-upload)
-───────────────────────────────────
-  Fresh origin/main @ 9b3935c exported via git archive
-  Repair ZIP applied; all 48 application files compared by sha256
-  Result: 48/48 matched — zero missing, zero hash differences
-  Build routes: /, /onboarding, /privacy, /terms, /demo, /admin/leads — all present
-  Backend suite:  138 passed, 1 skipped (matches last full run exactly)
-  Playwright:     474 passed, 3 failed (reviews-fullstack — backend at :8000 not
-                  running; excluded per standing rules), 3 did not run (same file)
-                  480 total tests in 11 files, 4 projects
-                  vs previous 453: +21 from narrow-320 project added in ZIP config
+Bug: /businesses/[id]/review-card printed to 2 pages in Chrome (A4, Microsoft
+     Print to PDF). Page 1 showed the app header and breadcrumb; the QR code
+     landed on page 2.
 
-The 2 files omitted from the 48-file application count:
-  CHANGELOG.txt  (ZIP-only: not committed to the repository)
-  DELETE_FILES.txt  (ZIP-only: not committed to the repository)
-  MANIFEST.txt lists 50 total = 48 application + 2 ZIP-only
+Root causes
+-----------
+1. AppShell header (<header>) had no print:hidden — printed at top of page 1.
+2. AppShell breadcrumb (<div> containing <nav aria-label="Breadcrumb">) had no
+   print:hidden — also printed at top of page 1.
+3. review-card/page.tsx: @page { size: A5 } — A5 (148×210 mm) instead of A4
+   (210×297 mm), causing Chrome to overflow to a second page.
+4. Card wrapper had mt-8 with no print override, adding extra space in print.
+5. Card div had no break-inside-avoid, allowing Chrome to split it across pages.
 
-Files in this ZIP (20 total)
-─────────────────────────────
-13 MISSING from origin/main (never committed after upload):
-  frontend/app/admin/layout.tsx
-  frontend/app/businesses/layout.tsx
-  frontend/app/dashboard/layout.tsx
-  frontend/app/demo/page.tsx
-  frontend/app/login/layout.tsx
-  frontend/app/onboarding/layout.tsx
-  frontend/app/onboarding/page.tsx
-  frontend/app/privacy/page.tsx
-  frontend/app/r/layout.tsx
-  frontend/app/register/layout.tsx
-  frontend/app/robots.ts
-  frontend/app/sitemap.ts
-  frontend/app/terms/page.tsx
+Files changed
+-------------
+frontend/components/AppShell.tsx
+  · <header> — added print:hidden
+  · Breadcrumb <div> — added print:hidden
+  · <main> — added print:p-0 print:max-w-none print:mx-0
+  (applies to ALL routes; no route-specific changes needed)
 
-7 WRONG CONTENT on origin/main (overwrite with correct version):
-  frontend/app/page.tsx
-    origin/main: 539B, old 21-line redirect (pre-ZIP)
-    repair: 18384B, full landing page
-    post-base commits: none — wrong file uploaded via "Add files via upload"
-  frontend/app/dashboard/page.tsx
-    origin/main: 4572B  repair: 7726B
-    post-base commits: none
-  frontend/app/layout.tsx
-    origin/main: 808B   repair: 1047B
-    post-base commits: none
-  frontend/app/login/page.tsx
-    origin/main: 2767B  repair: 2849B
-    post-base commits: none
-  frontend/app/register/page.tsx
-    origin/main: 2918B  repair: 3062B
-    post-base commits: none
-  frontend/app/r/[slug]/page.tsx
-    origin/main: 11054B  repair: 11054B (same size, 3 color-class differences)
-    Differences (origin/main → repair):
-      text-gray-400 → text-gray-600  (loading text)
-      bg-green-500 hover:bg-green-600 → bg-green-700 hover:bg-green-800 (CTA button)
-      text-gray-400 hover:text-gray-600 → text-gray-600 hover:text-gray-800 (secondary)
-    These changes were uploaded via anonymous "Add files via upload" — no named commit
-    claims them. MANIFEST version (repair) is authoritative. If you prefer the darker
-    greens, re-apply after upload.
-  frontend/package.json
-    origin/main: 808B (trailing newline)   repair: 807B (no trailing newline)
-    commit cbd5e27 added postbuild + @axe-core/playwright — BOTH are present in
-    the repair version. The only difference is the trailing newline. No work lost.
+frontend/app/businesses/[id]/review-card/page.tsx
+  · @page { size: A5; margin: 12mm } → @page { size: A4 portrait; margin: 15mm }
+  · Card wrapper div — added print:mt-0
+  · Card div — added print:break-inside-avoid
 
-After applying this repair
-──────────────────────────
-  Build routes:  /, /onboarding, /privacy, /terms, /demo, /admin/leads — all present
-  Standalone:    .next/standalone/public/favicon.ico ✓
-                 .next/standalone/.next/static/ ✓  (postbuild copies both)
+frontend/tests/review-card-print.spec.ts  [NEW]
+  · "header is hidden in print"
+  · "breadcrumb is hidden in print"
+  · "Print / Save PDF button is hidden in print"
+  · "generates exactly 1 A4 page as PDF" (Chromium only, asserts /Count 1)
+
+Test results after fix
+----------------------
+Backend:    138 passed, 1 skipped  (baseline: 138 passed, 1 skipped — no change)
+Playwright: 486 passed, 3 failed   (baseline: 474 passed, 3 failed)
+  +12 new passes = 4 new print tests × 3 Chromium-based projects
+  3 failures = reviews-fullstack.spec.ts (requires live backend at :8000;
+               excluded from non-CI runs by design)
