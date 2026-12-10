@@ -5,19 +5,17 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "postbuild": "cp -r .next/static .next/standalone/.next/static && cp -r public .next/standalone/public",
     "start": "next start",
-    "lint": "next lint",
-    "e2e": "playwright test"
+    "lint": "next lint"
   },
   "dependencies": {
+    "html-to-image": "^1.11.11",
+    "jspdf": "^2.5.2",
     "next": "14.2.21",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "^1.49.0",
     "@types/node": "^20.0.0",
     "@types/react": "^18.3.0",
     "@types/react-dom": "^18.3.0",
