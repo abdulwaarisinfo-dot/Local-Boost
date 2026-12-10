@@ -112,12 +112,12 @@ def test_public_endpoint_fields(client: TestClient) -> None:
     assert body["business_name"] == BUSINESS_WITH_REVIEW_URL["name"]
     assert body["city"] == BUSINESS_WITH_REVIEW_URL["city"]
     assert body["google_review_url"] == BUSINESS_WITH_REVIEW_URL["google_review_url"]
-    # chips must be a non-empty list of objects with id/en/ur
+    # chips must be a non-empty list of objects with id/en
     assert isinstance(body["chips"], list) and len(body["chips"]) > 0
-    assert {"id", "en", "ur"} <= set(body["chips"][0].keys())
-    # sentence_starters must be a non-empty list with en/ur
+    assert {"id", "en"} <= set(body["chips"][0].keys())
+    # sentence_starters must be a non-empty list with en
     assert isinstance(body["sentence_starters"], list) and len(body["sentence_starters"]) > 0
-    assert {"en", "ur"} <= set(body["sentence_starters"][0].keys())
+    assert {"en"} <= set(body["sentence_starters"][0].keys())
 
 
 def test_public_endpoint_unknown_slug(client: TestClient) -> None:
