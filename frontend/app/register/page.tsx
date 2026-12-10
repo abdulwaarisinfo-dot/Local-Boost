@@ -22,7 +22,8 @@ export default function RegisterPage() {
         body: JSON.stringify({ email, password }),
       });
       if (r.ok) {
-        router.replace("/dashboard");
+        // New accounts start onboarding, not the dashboard.
+        router.replace("/onboarding");
       } else {
         const data = await r.json();
         setError(data.detail ?? "Registration failed");
@@ -40,8 +41,9 @@ export default function RegisterPage() {
         <h1 className="text-2xl font-semibold text-gray-800 mb-6">Create account</h1>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
             <input
+              id="email"
               type="email"
               required
               value={email}
@@ -50,10 +52,11 @@ export default function RegisterPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Password <span className="text-gray-400">(min 10 chars)</span>
+            <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
+              Password <span className="text-gray-600">(min 10 chars)</span>
             </label>
             <input
+              id="password"
               type="password"
               required
               minLength={10}
@@ -73,7 +76,7 @@ export default function RegisterPage() {
         </form>
         <p className="mt-4 text-sm text-gray-500 text-center">
           Already have an account?{" "}
-          <Link href="/login" className="text-blue-600 hover:underline">
+          <Link href="/login" className="text-blue-600 underline">
             Sign in
           </Link>
         </p>
