@@ -8,13 +8,13 @@ const MOCK_DATA = {
   city: "Dublin",
   google_review_url: GOOGLE_URL,
   chips: [
-    { id: "great-coffee", en: "Great coffee", ur: "بہترین کافی" },
-    { id: "friendly-staff", en: "Friendly staff", ur: "دوستانہ عملہ" },
-    { id: "cozy", en: "Cozy atmosphere", ur: "دلنشین ماحول" },
+    { id: "great-coffee", en: "Great coffee" },
+    { id: "friendly-staff", en: "Friendly staff" },
+    { id: "cozy", en: "Cozy atmosphere" },
   ],
   sentence_starters: [
-    { en: "My favourite thing was…", ur: "مجھے سب سے اچھا لگا…" },
-    { en: "I would recommend this place to…", ur: "میں یہ جگہ سفارش کروں گا…" },
+    { en: "My favourite thing was…" },
+    { en: "I would recommend this place to…" },
   ],
 };
 
@@ -86,16 +86,6 @@ test("Skip navigates to google_review_url", async ({ page }) => {
   const navPromise = page.waitForURL((url) => url.href.includes("search.google.com"), { timeout: 5000 }).catch(() => null);
   await page.getByRole("button", { name: /Skip/i }).tap();
   await navPromise;
-});
-
-test("language toggle switches to Urdu with RTL", async ({ page }) => {
-  await page.goto(`/r/${SLUG}`);
-  await page.getByRole("button", { name: "اردو" }).tap();
-  // After toggling, chips should show Urdu labels
-  await expect(page.getByRole("button", { name: "بہترین کافی" })).toBeVisible();
-  // Root element should be dir=rtl
-  const dir = await page.locator("div").first().getAttribute("dir");
-  expect(dir).toBe("rtl");
 });
 
 test("no horizontal overflow at 320px", async ({ page, viewport }) => {
