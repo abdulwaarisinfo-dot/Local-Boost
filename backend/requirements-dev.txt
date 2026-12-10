@@ -1,0 +1,4 @@
+-r requirements.txt
+# QR-code content verification in tests (not needed in production)
+numpy==1.26.4
+opencv-python-headless==4.9.0.80

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Optional
 
 from pydantic import BaseModel
 
@@ -15,6 +15,15 @@ class ReviewLinkResponse(BaseModel):
     whatsapp_count: int
     public_url: str
     created_at: datetime
+
+
+class SlugUpdateRequest(BaseModel):
+    slug: str
+
+
+class SlugAvailability(BaseModel):
+    available: bool
+    reason: Optional[str] = None  # "reserved" | "taken" | "invalid_format"
 
 
 class ChipItem(BaseModel):

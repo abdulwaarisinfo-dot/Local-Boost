@@ -22,7 +22,8 @@ export default function RegisterPage() {
         body: JSON.stringify({ email, password }),
       });
       if (r.ok) {
-        router.replace("/dashboard");
+        // New accounts start onboarding, not the dashboard.
+        router.replace("/onboarding");
       } else {
         const data = await r.json();
         setError(data.detail ?? "Registration failed");

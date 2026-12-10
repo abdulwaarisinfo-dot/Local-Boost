@@ -72,9 +72,13 @@ name to `localboost_test` so a real database is never touched during tests.
 
 ```bash
 cd backend
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # includes numpy + opencv for QR tests
 pytest -v
 ```
+
+> **Why a separate dev file?** `numpy` and `opencv-python-headless` are only
+> needed to verify QR-code content in tests.  They are not shipped to production
+> (`requirements.txt` does not include them).
 
 To run against a real MongoDB instance (e.g. for integration tests), set
 `MONGODB_URI` and the conftest will use the real driver automatically:
@@ -159,6 +163,53 @@ New `.env` variable needed:
 ```
 APP_BASE_URL=http://localhost:3000   # used to build /r/{slug} URLs in QR codes
 ```
+
+---
+
+## Readable vanity links & printable review card (Milestone 2.7)
+
+Review links are now named after the business ("al-madina-cafe" instead of a
+random token).  Owners can edit their slug from the **review card** page.  Old
+slugs keep working after a rename (old QR codes never go dead).
+
+### Slug behaviour
+
+- Generated from the business name: Unicode → ASCII, lowercase, hyphens, max 50 chars.
+- Collisions get a numbered suffix: `al-madina-cafe`, `al-madina-cafe-2`, …
+- Reserved words (`api`, `admin`, `r`, etc.) get a `-biz` suffix.
+- **Slug check** (`GET /businesses/{id}/review-link/slug/check?slug=…`) — login
+  required, rate-limited to 60 req/min; returns `{available, reason}` only.
+- **Slug rename** (`PATCH /businesses/{id}/review-link`) — the old slug is
+  permanently retired to `old_slugs` and continues to redirect.
+- **Case-insensitive resolution** — a customer typing `AL-MADINA-CAFE` reaches
+  the page even though the slug is stored as `al-madina-cafe`.
+
+### QR error correction
+
+The QR code is generated at **ERROR_CORRECT_H** (30 % recovery), the highest
+level.  For a typical review URL (~38 bytes):
+
+| Level | Version | Modules | Print size @ 96 DPI |
+|-------|---------|---------|---------------------|
+| M     | 3       | 29 × 29 | 97.9 mm             |
+| H     | 5       | 37 × 37 | 119.1 mm (~27 % larger) |
+
+Both decode correctly at 2 cm print size.  H is chosen because a card may sit
+on a counter for months; the extra redundancy is worth the modest size increase.
+
+### PUBLIC_BASE_URL (optional)
+
+If your production domain differs from the Next.js host (e.g. a CDN or custom
+domain in front of Render), set this variable so QR codes and public URLs use
+the correct domain:
+
+```
+# .env
+PUBLIC_BASE_URL=https://yourdomain.com   # optional; defaults to APP_BASE_URL
+```
+
+**Existing deployments are unaffected** — when `PUBLIC_BASE_URL` is not set,
+`APP_BASE_URL` is used as before.  No configuration change is required.
 
 ---
 
@@ -262,6 +313,7 @@ Browser ──/api/auth/login──► Next.js (frontend.onrender.com)
 | `ENVIRONMENT` | `production` |
 | `CORS_ORIGINS` | Your frontend URL, e.g. `https://local-boost.onrender.com` |
 | `APP_BASE_URL` | Your frontend URL (same as `CORS_ORIGINS`) |
+| `PUBLIC_BASE_URL` | Optional. Set only if QR codes must embed a different domain than `APP_BASE_URL` (e.g. a CDN or custom domain). Omit to inherit `APP_BASE_URL`. |
 | `OPENAI_API_KEY` | Your OpenAI key |
 | `OPENAI_MODEL` | `gpt-4o-mini` (or any chat model) |
 | `DAILY_DRAFT_LIMIT` | `30` (adjust as needed) |
@@ -292,7 +344,7 @@ destination is updated.
 1. Create a MongoDB Atlas cluster and copy the connection string.
 2. Push this repository to GitHub.
 3. In Render, create a **Web Service** for `./backend`:
-   - Build command: `pip install -r requirements.txt`
+   - Build command: `pip install -r requirements.txt` (production; `requirements-dev.txt` is for local tests only)
    - Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
    - Set all backend env vars listed above.
 4. Note the backend service URL (e.g. `https://local-boost-api.onrender.com`).

@@ -25,3 +25,4 @@ node_modules/
 
 # Generated on-demand — do not commit
 docs/screenshots/
+frontend/test-screenshots/
